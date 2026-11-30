@@ -26,6 +26,8 @@ function onState(state) {
   $("clock").textContent = `t = ${state.t.toFixed(1)} s · ${state.speed}×${state.paused ? " · paused" : ""}`;
   view.applyState(state);
   panels.setState(state);
+  panels.setMetrics(state.metrics);
+  syncControls(state);
 }
 
 function connect() {
@@ -40,7 +42,38 @@ function connect() {
     if (msg.type === "scene") onScene(msg.scene);
     else if (msg.type === "state") { if (!FAKE) onState(msg); }
     else if (msg.type === "log") panels.addLog(msg);
+    else if (msg.type === "agent_status") $("thinking").hidden = !msg.thinking;
+    else if (msg.type === "run_result") panels.showResult(msg);
   };
+}
+
+function send(msg) {
+  if (ws?.readyState !== WebSocket.OPEN) return false;
+  ws.send(JSON.stringify(msg));
+  return true;
+}
+
+// Simulation controls (SPEC §8 browser -> server messages). The server decides everything.
+const AISLE = { id: "spill-1", rect: [8, 4, 1.5, 2] };       // aisle between R2 and R3 in the sample layout
+let last = { paused: false, blocked: false };
+for (const v of [1, 2, 5, 20]) {
+  const b = document.createElement("button");
+  b.className = "btn"; b.textContent = `${v}×`; b.dataset.speed = v;
+  b.onclick = () => send({ type: "control", action: "speed", value: v });
+  $("speeds").append(b, " ");
+}
+$("pause").onclick = () => send({ type: "control", action: last.paused ? "resume" : "pause" });
+$("reset").onclick = () => send({ type: "control", action: "reset" });
+$("run").onclick = () => send({ type: "run_scenario", id: $("scenario").value, mode: "live" });
+$("break").onclick = () => send({ type: "inject", event: { type: "robot_failure", robot: "bot-2" } });
+$("block").onclick = () => send({ type: "inject", event: last.blocked
+  ? { type: "unblock_area", id: AISLE.id } : { type: "block_area", ...AISLE } });
+
+function syncControls(state) {
+  last = { paused: !!state.paused, blocked: (state.blocked || []).some((b) => b.id === AISLE.id) };
+  $("pause").textContent = last.paused ? "Resume" : "Pause";
+  $("block").textContent = last.blocked ? "Unblock aisle R2–R3" : "Block aisle R2–R3";
+  for (const b of $("speeds").children) b.classList.toggle("active", Number(b.dataset.speed) === state.speed);
 }
 
 $("cmd").addEventListener("submit", (e) => {

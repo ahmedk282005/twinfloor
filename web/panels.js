@@ -82,7 +82,42 @@ export function addLog(msg) {
   const log = $("log");
   log.querySelector(".empty")?.remove();
   const li = document.createElement("li");
-  li.innerHTML = `<span class="src ${esc(msg.source)}">${esc(msg.source)}</span>${esc(msg.text ?? "")}`;
+  const src = `<span class="src ${esc(msg.source)}">${esc(msg.source)}</span>`;
+  if (msg.tool && msg.kind !== "say") {            // tool call: collapsed, args and result inside
+    li.className = msg.error ? "error" : "";
+    li.innerHTML = `<details><summary>${src}${esc(msg.text ?? msg.tool)}</summary>`
+      + `<pre>args: ${esc(JSON.stringify(msg.args ?? {}, null, 1))}\nresult: ${esc(JSON.stringify(msg.result ?? null, null, 1))}</pre></details>`;
+  } else {
+    li.className = msg.kind || (String(msg.text).startsWith("agent error") ? "error" : "");
+    li.innerHTML = src + esc(msg.text ?? "");
+  }
   log.prepend(li);
-  while (log.children.length > 200) log.lastChild.remove();
+  while (log.children.length > 300) log.lastChild.remove();
+}
+
+const fmt = (v) => typeof v === "number" ? (Number.isInteger(v) ? String(v) : v.toFixed(2))
+  : typeof v === "boolean" ? (v ? "yes" : "no") : typeof v === "object" && v ? JSON.stringify(v) : String(v);
+const pairs = (obj) => Object.entries(obj || {}).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(fmt(v))}</dd>`).join("");
+
+let metricsKey = "";
+export function setMetrics(metrics) {
+  const key = JSON.stringify(metrics || {});
+  if (key === metricsKey) return;
+  metricsKey = key;
+  const el = $("metrics");
+  el.hidden = !metrics || !Object.keys(metrics).length;
+  el.innerHTML = pairs(metrics);
+}
+
+// "run_result" (SPEC §8): scenario id, run number, metrics, score, playbook diff. Shown as the server sent it.
+export function showResult(msg) {
+  const el = $("result");
+  const m = msg.metrics || {};
+  const id = msg.scenario ?? msg.id ?? "";
+  const passed = msg.passed ?? m.passed;
+  el.hidden = false;
+  el.innerHTML = `<h2>Result · ${esc(id)}${msg.run != null ? ` · run ${esc(msg.run)}` : ""}</h2>`
+    + `<div><span class="score">${msg.score != null ? esc(fmt(Math.round(msg.score * 10) / 10)) : "–"}</span> / 100`
+    + (passed == null ? "" : `<span class="pill ${passed ? "done" : "urgent"}">${passed ? "passed" : "not passed"}</span>`)
+    + `</div><dl>${pairs(m)}</dl>`;
 }

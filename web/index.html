@@ -6,6 +6,7 @@
   <title>TwinFloor</title>
   <style>
     * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
     html, body { height: 100%; margin: 0; }
     body { font: 14px/1.4 system-ui, -apple-system, sans-serif; color: #1d2530; background: #eef1f5;
            display: grid; grid-template-rows: auto 1fr; }
@@ -30,8 +31,36 @@
     #info dt { color: #5b6675; } #info dd { margin: 0; font-weight: 500; }
     .swatch { display: inline-block; width: .7em; height: .7em; border-radius: 2px; margin-right: .35em; }
     #hint { position: absolute; right: 1rem; bottom: .8rem; color: #7a8594; font-size: 12px; }
-    aside { background: #fff; border-left: 1px solid #dde2e9; display: grid;
-            grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr); min-height: 0; }
+    aside { background: #fff; border-left: 1px solid #dde2e9; display: flex; flex-direction: column;
+            min-height: 0; }
+    aside section.grow { flex: 1 1 0; }
+    aside section.grow.small { flex: .6 1 0; }
+    .row { display: flex; gap: .4rem; align-items: center; flex-wrap: wrap; margin-top: .45rem; }
+    .row:first-of-type { margin-top: 0; }
+    .row label { color: #5b6675; font-size: 12px; min-width: 4.2rem; }
+    .btn, select { font: inherit; font-size: 13px; padding: .3rem .6rem; border: 1px solid #c9d0da;
+                   border-radius: 7px; background: #fff; cursor: pointer; color: inherit; }
+    .btn:hover { background: #f3f5f8; }
+    .btn.primary { background: #2563eb; border-color: #2563eb; color: #fff; font-weight: 600; }
+    .btn.danger { border-color: #e9a59f; color: #b3261e; }
+    .btn.active { background: #1d2530; border-color: #1d2530; color: #fff; }
+    select { flex: 1; min-width: 0; }
+    #thinking { background: #ede9fe; color: #6d28d9; }
+    #thinking::before { content: ""; display: inline-block; width: .55em; height: .55em; margin-right: .4em;
+                        border-radius: 50%; background: #7c3aed; animation: pulse 1s infinite alternate; }
+    @keyframes pulse { from { opacity: .25; } to { opacity: 1; } }
+    #log li.say { font-weight: 600; }
+    #log li.error { color: #b3261e; }
+    #log li.reasoning { color: #4a5565; font-style: italic; }
+    #log details summary { cursor: pointer; font-family: ui-monospace, monospace; font-size: 12px; word-break: break-all; }
+    #log pre { margin: .3rem 0 0; padding: .4rem .5rem; background: #f5f7fa; border-radius: 6px; font-size: 11.5px;
+               white-space: pre-wrap; word-break: break-word; max-height: 14rem; overflow: auto; }
+    #result { background: #f5f8ff; }
+    #result .score { font-size: 1.9rem; font-weight: 700; line-height: 1; }
+    #result dl, #metrics { display: grid; grid-template-columns: repeat(2, auto 1fr); gap: .1rem .6rem; margin: .5rem 0 0;
+                           font-size: 12.5px; }
+    #result dt, #metrics dt { color: #5b6675; } #result dd, #metrics dd { margin: 0; font-weight: 500; }
+    #metrics { margin: .5rem 0 0; padding-top: .5rem; border-top: 1px solid #e8ecf1; }
     aside section { padding: .8rem 1rem; border-bottom: 1px solid #e8ecf1; min-height: 0;
                     display: flex; flex-direction: column; }
     aside h2 { font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; color: #5b6675;
@@ -62,6 +91,7 @@
     <span id="scene-name" class="meta"></span>
     <span id="status" class="badge off">Disconnected</span>
     <span id="fake-badge" class="badge" hidden>Fake mode: robots move in circles, no simulator</span>
+    <span id="thinking" class="badge" hidden>Agent is thinking…</span>
     <span id="clock"></span>
   </header>
   <main>
@@ -75,12 +105,33 @@
         <form id="cmd"><input id="text" placeholder="e.g. bring three red boxes to packing 1" autocomplete="off"><button>Send</button></form>
       </section>
       <section>
+        <h2>Simulation</h2>
+        <div class="row"><label>Scenario</label>
+          <select id="scenario">
+            <option value="morning-orders">Morning orders</option>
+            <option value="robot-breakdown">Robot breakdown</option>
+            <option value="blocked-aisle">Blocked aisle</option>
+            <option value="low-battery">Low battery</option>
+            <option value="rush-hour">Rush hour</option>
+          </select>
+          <button id="run" class="btn primary">Run</button></div>
+        <div class="row"><label>Disrupt</label>
+          <button id="break" class="btn danger">Break bot-2</button>
+          <button id="block" class="btn danger">Block aisle R2–R3</button></div>
+        <div class="row"><label>Speed</label>
+          <span id="speeds"></span>
+          <button id="pause" class="btn">Pause</button>
+          <button id="reset" class="btn">Reset</button></div>
+      </section>
+      <section id="result" hidden></section>
+      <section class="grow">
         <h2>Agent log</h2>
         <ul id="log" class="list"><li class="empty">Nothing yet.</li></ul>
       </section>
-      <section>
+      <section class="grow small">
         <h2>Orders</h2>
         <ul id="orders" class="list"><li class="empty">No orders.</li></ul>
+        <dl id="metrics" hidden></dl>
       </section>
     </aside>
   </main>
