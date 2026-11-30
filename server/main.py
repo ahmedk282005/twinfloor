@@ -74,9 +74,13 @@ class Hub:
         self.tasks.add(task)
         task.add_done_callback(self.tasks.discard)
 
-    async def run_agent(self, trigger: dict, world: World | None = None) -> None:
+    async def run_agent(self, trigger: dict, world: World) -> None:
+        """One Claude call on `world`, the World the trigger came from (bound by the caller)."""
         async with self.agent_lock:
-            world = world or self.world       # a reset during the call must not mix two worlds
+            if world is not self.world:       # a reset or a new run happened while this call waited
+                if trigger.get("kind") != "command":
+                    return                    # old events mean nothing in the new World
+                world = self.world            # an operator command applies to what is on screen
             world.metrics["agent_calls"] += 1
             try:
                 await agent.handle_trigger(world, trigger, self.emit)
@@ -170,7 +174,7 @@ async def sim_loop() -> None:
             if (not hub.agent_lock.locked()
                     and any(needs_decision(world, e) for e in hub.pending_events)):
                 events, hub.pending_events = hub.pending_events, []
-                hub.spawn(hub.run_agent({"kind": "events", "events": events}))
+                hub.spawn(hub.run_agent({"kind": "events", "events": events}, world))
         except Exception:
             log.exception("sim loop error")
 
@@ -200,7 +204,7 @@ async def handle_message(msg: dict) -> None:
         text = str(msg.get("text", "")).strip()
         if text:
             await hub.log("operator", text)
-            hub.spawn(hub.run_agent({"kind": "command", "text": text}))
+            hub.spawn(hub.run_agent({"kind": "command", "text": text}, world))
     elif kind == "control":
         action = msg.get("action")
         if action == "pause":

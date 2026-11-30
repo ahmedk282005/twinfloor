@@ -54,3 +54,31 @@ def test_practice_runs_update_the_playbook(tmp_path, monkeypatch):
     assert playbook.read_text().endswith("- rule from run 1\n- rule from run 3\n")
     assert any("playbook review failed: review exploded" in text for text in logs)
     assert [c[0] for c in calls["reviews"]] == [1, 2, 3] and all(c[2] > 0 for c in calls["reviews"])
+
+
+def test_a_waiting_agent_call_never_lands_in_the_next_run(monkeypatch):
+    """Events from an old World are dropped if a reset or a new run happened while the call waited."""
+    import asyncio
+
+    seen = []
+
+    async def fake_handle_trigger(world, trigger, emit):
+        seen.append((world, trigger["kind"]))
+
+    monkeypatch.setattr(agent, "handle_trigger", fake_handle_trigger)
+
+    async def scenario():
+        hub = main.Hub()
+        old = hub.world
+        await hub.agent_lock.acquire()                       # another call is in flight
+        waiting_events = asyncio.create_task(hub.run_agent({"kind": "events", "events": [{"type": "robot_idle"}]}, old))
+        waiting_command = asyncio.create_task(hub.run_agent({"kind": "command", "text": "status?"}, old))
+        await asyncio.sleep(0)
+        hub.reset(scenarios.load_scenarios()["morning-orders"], "greedy")
+        hub.agent_lock.release()
+        await asyncio.gather(waiting_events, waiting_command)
+        return hub, old
+
+    hub, old = asyncio.run(scenario())
+    assert seen == [(hub.world, "command")]                  # the stale events were dropped
+    assert old.metrics["agent_calls"] == 0 and hub.world.metrics["agent_calls"] == 1
