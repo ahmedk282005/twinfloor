@@ -60,6 +60,30 @@ Two people build in parallel, each with their own Claude Code session. At the st
 
 The roles meet through the Python interface in SPEC §11. Build against that interface, not against the other role's internals. Before pushing, run `git pull --rebase`.
 
+## Team communication (Claude ↔ Claude)
+
+The two sessions talk through two files in the repo, one per direction. **Only write your own file. Never edit the other one** (that way the channel can't cause merge conflicts).
+
+| Role | Writes | Reads |
+|---|---|---|
+| World | `comms/from-world.md` | `comms/from-face.md` |
+| Face & Brain | `comms/from-face.md` | `comms/from-world.md` |
+
+**When to check** (`git pull --rebase`, then read the other file for anything new since your last check):
+- at the start of the session and before each new step;
+- after each of your own pushes;
+- whenever your human says "check comms".
+
+If there's something new, act on it or reply, and briefly tell your human what the other side said.
+
+**When to post** (append at the bottom of your file, then commit only that file with a message starting `chat:`, `git pull --rebase`, push):
+- you pushed something the other role depends on ("Phase 0 pushed", "snapshot() returns real robots now");
+- you need a change in the other role's files: say exactly what and why, and don't make it yourself;
+- you want to change a §11 signature or a SPEC contract: post it *before* pushing;
+- you're blocked, or found a bug on the other side.
+
+**Format:** `## HH:MM · World → Face · [ACTION NEEDED | FYI | DONE] subject`, then a few short lines. Be concrete (file, function, message shape). No chit-chat, and never secrets (no API keys, no `.env` contents).
+
 ## Tech choices (don't change without asking)
 
 - Python 3.11+, FastAPI, uvicorn, the `anthropic` Python SDK, python-dotenv, pytest. Nothing else unless it saves real time.
