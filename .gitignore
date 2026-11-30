@@ -1,0 +1,11 @@
+# Secrets – never commit the API key
+.env
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# macOS
+.DS_Store

@@ -1,0 +1,375 @@
+{
+  "scenarios": [
+    {
+      "id": "morning-orders",
+      "title": "Normal morning",
+      "description": "Three ordinary orders. The baseline every strategy should pass.",
+      "seed": 1,
+      "time_limit": 300,
+      "start": {},
+      "orders": [
+        {
+          "id": "O-101",
+          "at": 0,
+          "lines": [
+            {
+              "sku": "SKU-RED",
+              "qty": 3
+            }
+          ],
+          "to": "pack-1",
+          "priority": "normal"
+        },
+        {
+          "id": "O-102",
+          "at": 5,
+          "lines": [
+            {
+              "sku": "SKU-BLU",
+              "qty": 2
+            },
+            {
+              "sku": "SKU-YEL",
+              "qty": 2
+            }
+          ],
+          "to": "pack-2",
+          "priority": "normal"
+        },
+        {
+          "id": "O-103",
+          "at": 15,
+          "lines": [
+            {
+              "sku": "SKU-TEA",
+              "qty": 4
+            }
+          ],
+          "to": "pack-1",
+          "priority": "normal"
+        }
+      ],
+      "events": [],
+      "success": {
+        "all_orders_resolved_by": 240,
+        "max_collisions": 0,
+        "min_battery": 0.05
+      }
+    },
+    {
+      "id": "robot-breakdown",
+      "title": "Robot breakdown",
+      "description": "bot-2 fails in the middle of a task. Its work must be picked up by another robot.",
+      "seed": 2,
+      "time_limit": 300,
+      "start": {},
+      "orders": [
+        {
+          "id": "O-201",
+          "at": 0,
+          "lines": [
+            {
+              "sku": "SKU-GRN",
+              "qty": 3
+            }
+          ],
+          "to": "pack-1",
+          "priority": "normal"
+        },
+        {
+          "id": "O-202",
+          "at": 0,
+          "lines": [
+            {
+              "sku": "SKU-ORA",
+              "qty": 2
+            }
+          ],
+          "to": "pack-2",
+          "priority": "normal"
+        },
+        {
+          "id": "O-203",
+          "at": 10,
+          "lines": [
+            {
+              "sku": "SKU-RED",
+              "qty": 4
+            }
+          ],
+          "to": "pack-1",
+          "priority": "normal"
+        }
+      ],
+      "events": [
+        {
+          "at": 25,
+          "type": "robot_failure",
+          "robot": "bot-2"
+        }
+      ],
+      "success": {
+        "all_orders_resolved_by": 270,
+        "max_collisions": 0,
+        "min_battery": 0.05
+      }
+    },
+    {
+      "id": "blocked-aisle",
+      "title": "Blocked aisle",
+      "description": "A spill blocks the aisle between R2 and R3. Robots must route around it without deadlocks.",
+      "seed": 3,
+      "time_limit": 300,
+      "start": {},
+      "orders": [
+        {
+          "id": "O-301",
+          "at": 0,
+          "lines": [
+            {
+              "sku": "SKU-YEL",
+              "qty": 3
+            }
+          ],
+          "to": "pack-2",
+          "priority": "normal"
+        },
+        {
+          "id": "O-302",
+          "at": 5,
+          "lines": [
+            {
+              "sku": "SKU-TEA",
+              "qty": 2
+            }
+          ],
+          "to": "pack-1",
+          "priority": "normal"
+        },
+        {
+          "id": "O-303",
+          "at": 20,
+          "lines": [
+            {
+              "sku": "SKU-GRY",
+              "qty": 2
+            }
+          ],
+          "to": "pack-2",
+          "priority": "normal"
+        }
+      ],
+      "events": [
+        {
+          "at": 15,
+          "type": "block_area",
+          "id": "spill-1",
+          "rect": [
+            8.0,
+            4.0,
+            1.5,
+            2.0
+          ]
+        },
+        {
+          "at": 200,
+          "type": "unblock_area",
+          "id": "spill-1"
+        }
+      ],
+      "success": {
+        "all_orders_resolved_by": 280,
+        "max_collisions": 0,
+        "min_battery": 0.05
+      }
+    },
+    {
+      "id": "low-battery",
+      "title": "Low batteries",
+      "description": "All robots start low and there are only 3 chargers for 4 robots. No robot may run flat.",
+      "seed": 4,
+      "time_limit": 360,
+      "start": {
+        "robots": {
+          "bot-1": {
+            "battery": 0.18
+          },
+          "bot-2": {
+            "battery": 0.12
+          },
+          "bot-3": {
+            "battery": 0.25
+          },
+          "bot-4": {
+            "battery": 0.1
+          }
+        }
+      },
+      "orders": [
+        {
+          "id": "O-401",
+          "at": 0,
+          "lines": [
+            {
+              "sku": "SKU-RED",
+              "qty": 2
+            }
+          ],
+          "to": "pack-1",
+          "priority": "normal"
+        },
+        {
+          "id": "O-402",
+          "at": 10,
+          "lines": [
+            {
+              "sku": "SKU-BLU",
+              "qty": 3
+            }
+          ],
+          "to": "pack-2",
+          "priority": "normal"
+        },
+        {
+          "id": "O-403",
+          "at": 30,
+          "lines": [
+            {
+              "sku": "SKU-GRN",
+              "qty": 2
+            }
+          ],
+          "to": "pack-1",
+          "priority": "normal"
+        }
+      ],
+      "events": [],
+      "success": {
+        "all_orders_resolved_by": 340,
+        "max_collisions": 0,
+        "min_battery": 0.02
+      }
+    },
+    {
+      "id": "rush-hour",
+      "title": "Rush hour",
+      "description": "Eight orders in one minute, one of them urgent, and one asks for a SKU that is almost out of stock.",
+      "seed": 5,
+      "time_limit": 420,
+      "start": {},
+      "orders": [
+        {
+          "id": "O-501",
+          "at": 0,
+          "lines": [
+            {
+              "sku": "SKU-RED",
+              "qty": 2
+            }
+          ],
+          "to": "pack-1",
+          "priority": "normal"
+        },
+        {
+          "id": "O-502",
+          "at": 5,
+          "lines": [
+            {
+              "sku": "SKU-BLU",
+              "qty": 2
+            }
+          ],
+          "to": "pack-2",
+          "priority": "normal"
+        },
+        {
+          "id": "O-503",
+          "at": 10,
+          "lines": [
+            {
+              "sku": "SKU-YEL",
+              "qty": 3
+            }
+          ],
+          "to": "pack-1",
+          "priority": "normal"
+        },
+        {
+          "id": "O-504",
+          "at": 15,
+          "lines": [
+            {
+              "sku": "SKU-TEA",
+              "qty": 2
+            },
+            {
+              "sku": "SKU-GRN",
+              "qty": 1
+            }
+          ],
+          "to": "pack-2",
+          "priority": "normal"
+        },
+        {
+          "id": "O-505",
+          "at": 25,
+          "lines": [
+            {
+              "sku": "SKU-ORA",
+              "qty": 4
+            }
+          ],
+          "to": "pack-1",
+          "priority": "normal"
+        },
+        {
+          "id": "O-506",
+          "at": 30,
+          "lines": [
+            {
+              "sku": "SKU-GRY",
+              "qty": 2
+            }
+          ],
+          "to": "pack-2",
+          "priority": "urgent"
+        },
+        {
+          "id": "O-507",
+          "at": 45,
+          "lines": [
+            {
+              "sku": "SKU-PUR",
+              "qty": 6
+            }
+          ],
+          "to": "pack-1",
+          "priority": "normal"
+        },
+        {
+          "id": "O-508",
+          "at": 60,
+          "lines": [
+            {
+              "sku": "SKU-RED",
+              "qty": 3
+            },
+            {
+              "sku": "SKU-YEL",
+              "qty": 1
+            }
+          ],
+          "to": "pack-2",
+          "priority": "normal"
+        }
+      ],
+      "events": [],
+      "success": {
+        "all_orders_resolved_by": 400,
+        "max_collisions": 0,
+        "min_battery": 0.05,
+        "urgent_done_by": 120
+      }
+    }
+  ]
+}

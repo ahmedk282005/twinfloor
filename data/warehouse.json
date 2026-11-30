@@ -1,0 +1,386 @@
+{
+  "name": "Demo hub (sample data)",
+  "units": "m",
+  "cell": 0.5,
+  "size": {
+    "width": 20.0,
+    "length": 12.0,
+    "height": 6.0
+  },
+  "skus": [
+    {
+      "id": "SKU-RED",
+      "name": "Red boxes",
+      "color": "#e04848"
+    },
+    {
+      "id": "SKU-BLU",
+      "name": "Blue crates",
+      "color": "#3d7bd9"
+    },
+    {
+      "id": "SKU-GRN",
+      "name": "Green bins",
+      "color": "#3aa66a"
+    },
+    {
+      "id": "SKU-YEL",
+      "name": "Yellow parcels",
+      "color": "#e8c23a"
+    },
+    {
+      "id": "SKU-PUR",
+      "name": "Purple totes",
+      "color": "#8b5cf6"
+    },
+    {
+      "id": "SKU-ORA",
+      "name": "Orange cartons",
+      "color": "#ef8a2f"
+    },
+    {
+      "id": "SKU-TEA",
+      "name": "Teal cases",
+      "color": "#1fa3a3"
+    },
+    {
+      "id": "SKU-GRY",
+      "name": "Grey drums",
+      "color": "#7c828c"
+    }
+  ],
+  "racks": [
+    {
+      "id": "R1",
+      "rect": [
+        4.0,
+        2.0,
+        0.8,
+        8.0
+      ],
+      "height": 3.0,
+      "levels": 3,
+      "slots": [
+        {
+          "id": "R1-1",
+          "sku": "SKU-RED",
+          "qty": 40,
+          "access": [
+            3.75,
+            3.25
+          ]
+        },
+        {
+          "id": "R1-2",
+          "sku": "SKU-BLU",
+          "qty": 30,
+          "access": [
+            3.75,
+            5.25
+          ]
+        },
+        {
+          "id": "R1-3",
+          "sku": "SKU-GRN",
+          "qty": 25,
+          "access": [
+            3.75,
+            7.25
+          ]
+        },
+        {
+          "id": "R1-4",
+          "sku": "SKU-YEL",
+          "qty": 35,
+          "access": [
+            3.75,
+            9.25
+          ]
+        }
+      ]
+    },
+    {
+      "id": "R2",
+      "rect": [
+        7.0,
+        2.0,
+        0.8,
+        8.0
+      ],
+      "height": 3.0,
+      "levels": 3,
+      "slots": [
+        {
+          "id": "R2-1",
+          "sku": "SKU-ORA",
+          "qty": 20,
+          "access": [
+            6.75,
+            3.25
+          ]
+        },
+        {
+          "id": "R2-2",
+          "sku": "SKU-TEA",
+          "qty": 30,
+          "access": [
+            6.75,
+            5.25
+          ]
+        },
+        {
+          "id": "R2-3",
+          "sku": "SKU-GRY",
+          "qty": 15,
+          "access": [
+            6.75,
+            7.25
+          ]
+        },
+        {
+          "id": "R2-4",
+          "sku": "SKU-PUR",
+          "qty": 2,
+          "access": [
+            6.75,
+            9.25
+          ]
+        }
+      ]
+    },
+    {
+      "id": "R3",
+      "rect": [
+        10.0,
+        2.0,
+        0.8,
+        8.0
+      ],
+      "height": 3.0,
+      "levels": 3,
+      "slots": [
+        {
+          "id": "R3-1",
+          "sku": "SKU-RED",
+          "qty": 20,
+          "access": [
+            9.75,
+            3.25
+          ]
+        },
+        {
+          "id": "R3-2",
+          "sku": "SKU-BLU",
+          "qty": 15,
+          "access": [
+            9.75,
+            5.25
+          ]
+        },
+        {
+          "id": "R3-3",
+          "sku": "SKU-GRN",
+          "qty": 30,
+          "access": [
+            9.75,
+            7.25
+          ]
+        },
+        {
+          "id": "R3-4",
+          "sku": "SKU-YEL",
+          "qty": 10,
+          "access": [
+            9.75,
+            9.25
+          ]
+        }
+      ]
+    },
+    {
+      "id": "R4",
+      "rect": [
+        13.0,
+        2.0,
+        0.8,
+        8.0
+      ],
+      "height": 3.0,
+      "levels": 3,
+      "slots": [
+        {
+          "id": "R4-1",
+          "sku": "SKU-ORA",
+          "qty": 25,
+          "access": [
+            12.75,
+            3.25
+          ]
+        },
+        {
+          "id": "R4-2",
+          "sku": "SKU-TEA",
+          "qty": 12,
+          "access": [
+            12.75,
+            5.25
+          ]
+        },
+        {
+          "id": "R4-3",
+          "sku": "SKU-GRY",
+          "qty": 18,
+          "access": [
+            12.75,
+            7.25
+          ]
+        },
+        {
+          "id": "R4-4",
+          "sku": "SKU-PUR",
+          "qty": 2,
+          "access": [
+            12.75,
+            9.25
+          ]
+        }
+      ]
+    }
+  ],
+  "zones": [
+    {
+      "id": "charging",
+      "type": "charging",
+      "rect": [
+        0.5,
+        0.5,
+        3.0,
+        1.5
+      ],
+      "points": [
+        [
+          0.75,
+          1.25
+        ],
+        [
+          1.75,
+          1.25
+        ],
+        [
+          2.75,
+          1.25
+        ]
+      ]
+    },
+    {
+      "id": "inbound",
+      "type": "dock",
+      "rect": [
+        16.0,
+        0.5,
+        3.5,
+        3.5
+      ],
+      "points": [
+        [
+          17.75,
+          2.25
+        ]
+      ]
+    },
+    {
+      "id": "pack-1",
+      "type": "packing",
+      "rect": [
+        16.5,
+        6.0,
+        3.0,
+        1.5
+      ],
+      "points": [
+        [
+          17.75,
+          6.75
+        ]
+      ]
+    },
+    {
+      "id": "pack-2",
+      "type": "packing",
+      "rect": [
+        16.5,
+        9.0,
+        3.0,
+        1.5
+      ],
+      "points": [
+        [
+          17.75,
+          9.75
+        ]
+      ]
+    }
+  ],
+  "obstacles": [
+    {
+      "id": "pillar-1",
+      "rect": [
+        15.0,
+        5.0,
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "id": "pillar-2",
+      "rect": [
+        15.0,
+        10.5,
+        0.5,
+        0.5
+      ]
+    }
+  ],
+  "robots": [
+    {
+      "id": "bot-1",
+      "type": "amr",
+      "at": [
+        0.75,
+        1.25
+      ],
+      "battery": 0.9,
+      "capacity": 5
+    },
+    {
+      "id": "bot-2",
+      "type": "amr",
+      "at": [
+        1.75,
+        1.25
+      ],
+      "battery": 0.85,
+      "capacity": 5
+    },
+    {
+      "id": "bot-3",
+      "type": "amr",
+      "at": [
+        2.75,
+        1.25
+      ],
+      "battery": 0.8,
+      "capacity": 5
+    },
+    {
+      "id": "bot-4",
+      "type": "amr",
+      "at": [
+        3.75,
+        0.75
+      ],
+      "battery": 0.75,
+      "capacity": 5
+    }
+  ]
+}
