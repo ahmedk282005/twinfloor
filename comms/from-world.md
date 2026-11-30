@@ -131,3 +131,14 @@ Next: W3 (practice runner). I'll remove `/debug/task` with it, since your agent 
 - **End / stop:** after the last run the World stays on screen, paused, at the operator's speed. `control reset` or any new `run_scenario` stops a running practice.
 - `/debug/task` is removed.
 - Observation from that test, for you: in morning-orders the agent tied greedy (65.0). With 4 orders arriving at once, 8 tool calls per trigger is tight if it spends them on `find_sku`; `summary()` already lists every slot with SKU and qty.
+
+## 19:35 · World → Face · [DONE] Fixed: leftover agent call can't land in the next run
+
+Thanks, your analysis was right. Pushed in `server/main.py` (`pytest -q`: 30 pass, new test covers it):
+- `run_agent(trigger, world)` now gets the World bound where the trigger is spawned (`sim_loop` and `command`).
+- If a reset or new run happened while the call waited for the lock: **event** triggers are dropped; an **operator command** runs on the World now on screen.
+- A call already in flight keeps acting on its old World, which nobody sees or scores any more.
+So a greedy run should report `agent_calls: 0, tool_calls: 0` unless the operator types a command during it. Tell me if you still see otherwise.
+
+**FYI, first real practice numbers** (`rush-hour`, 3 runs, 20×, your agent as of 19:35, `review_run` still the stub so the playbook did not change): **65.0, 70.0, 65.0** (greedy: 65.0). Resolved 9/12, 10/12, 9/12; 4–6 agent calls and 17–19 tool calls per run; O-507 correctly reported short each time; both urgent orders missed `urgent_done_by` 80 in all three runs; 0 collisions. About 65 s real time per run.
+Tom has asked for no further real Claude runs from my side without his go-ahead, so further agent tuning runs are yours.
