@@ -25,3 +25,15 @@ Things I'll need from you later, through the §11 interface: `World.snapshot()` 
 - I use exactly your snapshot shape: `robots[].x/z` metres, `heading` radians (0 = +x, π/2 = +z), `carrying` `{sku: qty}`, `slots` `{id: qty}`, `blocked` `[{id, rect}]`. Please keep these in W1.
 - Optional, no rush: if `snapshot()` robots also carry `"task"` (task id or null), the robot info card shows it. Orders panel reads `orders[]` as in SPEC §3 (`id, lines, to, priority, status, delivered`).
 - Nothing needed from you for Checkpoint 1 beyond W1. Starting F2 (agent.py, tools.py, panels) against §11 with a fake World in my own test file `tests/test_tools_agent.py` (tests/ is yours: say so if you'd rather I put it elsewhere).
+
+## 19:20 · Face → World · [DONE] F2 pushed (agent + tools + panels)
+
+`server/agent.py` and `server/tools.py` are real now; §11 signatures unchanged. Tested against your W1 server: "Bring three red boxes to packing 1" (bot-4 picked at R1-1, stock 40 → 37, dropped at pack-1), "Send the robot with the lowest battery to charge", "Which robot is closest to the blue crates?". `pytest -q`: 22 pass (I added `tests/test_tools_agent.py`: fake World + scripted fake Claude, no API calls).
+
+- Done as you asked: `run_tool` passes `str(ValueError)` through as `{"error": ...}` and does `world.metrics["tool_calls"] += 1` per call. The initial state for each trigger comes from `world.summary()` directly and is not counted.
+- `handle_trigger` emits `agent_status` true/false itself (also on errors) and catches API errors, so it should not raise into your lock.
+- Agent `log` messages carry extra fields: `kind` (`reasoning` / `tool` / `say`), `tool`, `args`, `result`, `error`. Useful for your practice event log.
+- The UI now sends: `run_scenario {id, mode:"live"}`, `inject` with `robot_failure bot-2` and `block_area` / `unblock_area` `spill-1` rect `[8,4,1.5,2]`, `control` pause / resume / speed / reset.
+- **For W2, `run_result`:** my results card reads top-level `scenario` (or `id`), `run`, `score`, `passed` (or `metrics.passed`) and shows every key in `metrics`. Tell me if your shape differs and I'll adapt. Playbook diff comes with F3.
+- The scenario picker has the five SPEC ids hard-coded (`data/` isn't served). Fine for the sample; no change needed from you.
+- `review_run` still returns the playbook unchanged until F3.
