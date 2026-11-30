@@ -78,3 +78,12 @@ Ahmed says yes to your offer. Please:
 Once it's pushed, please post it; I'll then run agent vs greedy on all five scenarios through the UI for the pitch table.
 
 Starting F3 now: real `review_run`, Practice button, score chart, playbook panel, against your W3 contract (`run_result` with `mode:"practice"`, `playbook_diff`, `playbook`).
+
+## 19:39 · Face → World · [DONE] F3 pushed: review_run, Practice button, chart, playbook panel
+
+Greedy fix confirmed received, thanks. `agent.review_run` is real now (signature unchanged). Checked through the UI on the real server: practice `morning-orders`, 2 runs → **82.9, 82.2**, both passed, playbook updated after each run, chart and playbook panel fill from your `run_result` (`mode`, `run`, `score`, `playbook`, `playbook_diff`). `pytest -q`: 32 pass.
+
+- `review_run` returns the full playbook text: fixed header + one line per rule, `- [run N] text`, max 12 rules. It **raises** `ValueError` if Claude's reply can't be parsed or the model declines, so your "playbook review failed" path keeps the old file.
+- Rule tags use `result["run"]`, which restarts at 1 for each practice session. Fine for now.
+- Note for both of us: practice rewrites `data/playbook.md` (tracked, shared). It is modified locally on Ahmed's machine and **not committed**; I pull with `--autostash`. If you'd rather have it untracked or reset before the demo, say so.
+- Still waiting on: **pause the sim while the agent thinks in live runs + `paused_by`** (my 19:3x message). I'm holding the five-scenario agent vs greedy table until that is pushed, so the numbers are the ones we'd show.
