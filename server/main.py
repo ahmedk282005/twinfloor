@@ -8,13 +8,15 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
 
 load_dotenv()
 
 from server import agent  # noqa: E402  (after load_dotenv so the key is in the env)
 from server.sim import World  # noqa: E402
+from server.validate import validate_warehouse  # noqa: E402
 
 log = logging.getLogger("twinfloor")
 ROOT = Path(__file__).resolve().parent.parent
@@ -26,7 +28,17 @@ DECISION_EVENTS = {"order_created", "task_failed", "robot_failure", "area_blocke
 
 
 def load_warehouse() -> dict:
-    return json.loads((DATA / "warehouse.json").read_text())
+    warehouse = json.loads((DATA / "warehouse.json").read_text())
+    problems = validate_warehouse(warehouse)
+    if problems:
+        raise RuntimeError("data/warehouse.json is not valid:\n  " + "\n  ".join(problems))
+    return warehouse
+
+
+def describe(event: dict) -> str:
+    """One line for the UI log: 'robot_failure: robot=bot-2, reason=failure'."""
+    details = ", ".join(f"{k}={v}" for k, v in event.items() if k not in ("type", "t") and v not in (None, [], {}))
+    return f"{event['type']}: {details}" if details else event["type"]
 
 
 class Hub:
@@ -59,6 +71,7 @@ class Hub:
 
     async def run_agent(self, trigger: dict) -> None:
         async with self.agent_lock:
+            self.world.metrics["agent_calls"] += 1
             try:
                 await agent.handle_trigger(self.world, trigger, self.emit)
             except Exception as exc:  # errors must be visible in the UI
@@ -89,7 +102,10 @@ async def sim_loop() -> None:
                     world.tick()
             await hub.emit({"type": "state", **world.snapshot()})
 
-            hub.pending_events.extend(world.pop_events())
+            events = world.pop_events()
+            for event in events:
+                await hub.log("sim", describe(event), event=event)
+            hub.pending_events.extend(events)
             if (not hub.agent_lock.locked()
                     and any(needs_decision(world, e) for e in hub.pending_events)):
                 events, hub.pending_events = hub.pending_events, []
@@ -99,6 +115,8 @@ async def sim_loop() -> None:
 
 
 def needs_decision(world: World, event: dict) -> bool:
+    if event.get("type") == "robot_idle":    # only worth a Claude call if there is work left
+        return any(o["status"] in ("open", "in_progress") for o in world.orders.values())
     return event.get("type") in DECISION_EVENTS
 
 
@@ -134,10 +152,40 @@ async def handle_message(msg: dict) -> None:
             hub.reset()
         await hub.log("sim", f"control: {action}"
                       + (f" {msg.get('value')}" if action == "speed" else ""))
-    elif kind in ("run_scenario", "inject", "load_warehouse"):
-        await hub.log("sim", f"{kind}: not built yet")
+    elif kind == "inject":
+        try:
+            world.inject(msg.get("event") or {})
+        except ValueError as exc:
+            await hub.log("sim", f"inject failed: {exc}")
+    elif kind == "load_warehouse":
+        scene = msg.get("scene")
+        problems = validate_warehouse(scene) if isinstance(scene, dict) else ["scene must be an object"]
+        if problems:
+            await hub.log("sim", "warehouse rejected: " + "; ".join(problems[:5]), problems=problems)
+        else:
+            hub.warehouse = scene
+            hub.reset()
+            await hub.emit({"type": "scene", "scene": scene})
+            await hub.log("sim", f"loaded warehouse: {scene.get('name', 'unnamed')}")
+    elif kind == "run_scenario":
+        await hub.log("sim", "run_scenario: not built yet")
     else:
         await hub.log("sim", f"unknown message type: {kind!r}")
+
+
+class DebugTask(BaseModel):
+    robot: str
+    steps: list[dict]
+    order: str | None = None
+
+
+@app.post("/debug/task")
+async def debug_task(body: DebugTask) -> dict:
+    """Temporary: assign a task without the agent (removed once the agent works)."""
+    try:
+        return {"task_id": hub.world.assign_task(body.robot, body.steps, body.order)}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
 
 
 @app.websocket("/ws")
