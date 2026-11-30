@@ -111,14 +111,64 @@ export function setMetrics(metrics) {
 
 // "run_result" (SPEC §8). The card compares the latest AI run and the latest greedy (no AI) run of the
 // same scenario. Numbers are shown exactly as the server sent them.
-const results = {};       // scenario id -> {agent: msg, greedy: msg}
+// Results, practice scores and the playbook are kept in localStorage so a page reload doesn't lose them;
+// every saved value keeps the time of its run, and the cards say when it was recorded.
+const STORE_KEY = "twinfloor.demo.v1";
+const store = { results: {}, lastResult: null, practice: null };   // results: scenario id -> {agent, greedy}
+const results = store.results;
 const COLS = [["agent", "With AI (Claude)"], ["greedy", "Without AI (greedy)"]];
+const clock = (ms) => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+function save() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch { /* private mode: keep going */ }
+}
+
+// Merge saved data (localStorage or the optional local seed file); the newer run of each kind wins.
+function merge(saved) {
+  if (!saved || typeof saved !== "object") return;
+  for (const [id, pair] of Object.entries(saved.results || {})) {
+    for (const [which, msg] of Object.entries(pair || {})) {
+      const cur = results[id]?.[which];
+      if (msg && (!cur || (msg.at ?? 0) > (cur.at ?? 0))) (results[id] ??= {})[which] = msg;
+    }
+  }
+  if (saved.practice && (saved.practice.at ?? 0) > (store.practice?.at ?? 0)) store.practice = saved.practice;
+  if (saved.lastResult && !store.lastResult) store.lastResult = saved.lastResult;
+}
+
+export async function restore() {
+  try { merge(JSON.parse(localStorage.getItem(STORE_KEY) || "null")); } catch { /* ignore broken data */ }
+  try {                                     // optional, untracked: real runs recorded on this laptop
+    const r = await fetch("demo-seed.local.json", { cache: "no-store" });
+    if (r.ok) merge(await r.json());
+  } catch { /* no seed file */ }
+  save();
+  if (store.lastResult && results[store.lastResult]) renderResult(store.lastResult);
+  if (store.practice) renderPractice();
+}
 
 export function showResult(msg) {
   const id = msg.scenario ?? msg.id ?? "";
   const which = msg.strategy === "greedy" ? "greedy" : "agent";
-  (results[id] ??= {})[which] = msg;
+  (results[id] ??= {})[which] = { ...msg, at: msg.at ?? Date.now() };
+  store.lastResult = id;
+  save();
+  renderResult(id);
+  if (store.practice?.scenario === id) renderPractice();    // the greedy line in the chart may have changed
+}
+
+// Show the comparison for one scenario (used by the demo strip). Returns false if nothing is saved for it.
+export function showResultFor(id) {
+  if (!results[id]) return false;
+  store.lastResult = id;
+  save();
+  renderResult(id);
+  return true;
+}
+
+function renderResult(id) {
   const pair = results[id];
+  const title = pair.agent?.title ?? pair.greedy?.title ?? id;
   const cell = (m, f) => (m ? f(m) : '<span class="none">not run yet</span>');
   const MAIN = ["sim_time", "distance_m", "collisions", "tool_calls"];
   const row = (key) => `<tr><td>${esc(key)}</td>`
@@ -127,16 +177,20 @@ export function showResult(msg) {
   const keys = [...new Set(COLS.flatMap(([k]) => Object.keys(pair[k]?.metrics || {})))].filter((k) => k !== "passed");
   const el = $("result");
   el.hidden = false;
-  el.innerHTML = `<h2>Result · ${esc(msg.title ?? id)}</h2><table>${head}<tbody><tr class="scores"><td>score / 100</td>`
+  el.innerHTML = `<h2>Result · ${esc(title)}</h2><table>${head}<tbody><tr class="scores"><td>score / 100</td>`
     + COLS.map(([k]) => `<td>${cell(pair[k], (m) => {
         const passed = m.passed ?? m.metrics?.passed;
         return `<span class="score">${m.score != null ? esc(Number(m.score).toFixed(1)) : "–"}</span>`
           + (passed == null ? "" : `<br><span class="pill ${passed ? "done" : "urgent"}">${passed ? "passed" : "not passed"}</span>`);
       })}</td>`).join("") + "</tr>"
+    + (pair.agent?.metrics?.orders_total != null || pair.greedy?.metrics?.orders_total != null
+        ? `<tr><td>orders resolved</td>` + COLS.map(([k]) => `<td>${pair[k]
+            ? esc(`${pair[k].metrics?.orders_resolved ?? "–"}/${pair[k].metrics?.orders_total ?? "–"}`) : ""}</td>`).join("") + "</tr>" : "")
     + keys.filter((k) => MAIN.includes(k)).map(row).join("") + `</tbody></table>`
     + `<details><summary>All metrics</summary><table>${head}<tbody>`
-    + keys.filter((k) => !MAIN.includes(k)).map(row).join("") + `</tbody></table></details><p class="note">Latest run of each kind for this scenario`
-    + COLS.map(([k, label]) => (pair[k]?.run != null ? ` · ${label.split(" (")[0].toLowerCase()}: run ${esc(pair[k].run)}` : "")).join("")
+    + keys.filter((k) => !MAIN.includes(k)).map(row).join("") + `</tbody></table></details>`
+    + `<p class="note">Latest run of each kind for this scenario`
+    + COLS.map(([k, label]) => (pair[k]?.at ? ` · ${label.split(" (")[0].toLowerCase()}: recorded ${clock(pair[k].at)}` : "")).join("")
     + `. Greedy = the closest idle robot takes the next order, no Claude calls.</p>`
     + `<p class="note">Simulated time: the clock stops while Claude thinks.</p>`;
 }
@@ -146,10 +200,21 @@ let practice = { scenario: null, scores: [] };
 
 export function showPractice(msg) {
   const id = msg.scenario ?? "";
-  if (msg.run === 1 || practice.scenario !== id) practice = { scenario: id, scores: [] };
-  practice.scores[msg.run - 1] = msg.score;
+  const old = store.practice;
+  const scores = msg.run === 1 || !old || old.scenario !== id ? [] : [...old.scores];
+  scores[msg.run - 1] = msg.score;
+  store.practice = { scenario: id, title: msg.title ?? id, scores, run: msg.run,
+                     playbook: msg.playbook ?? "", playbook_diff: msg.playbook_diff ?? "", at: msg.at ?? Date.now() };
+  save();
+  renderPractice();
+}
+
+function renderPractice() {
+  const msg = store.practice;
+  practice = { scenario: msg.scenario, scores: msg.scores };
   $("practice-panel").hidden = false;
-  drawChart(msg.title ?? id, results[id]?.greedy?.score);
+  $("practice-title").textContent = `Practice · ${msg.title} · score per run`;
+  drawChart(msg.title, results[msg.scenario]?.greedy?.score);
   const removed = String(msg.playbook_diff || "").split("\n")
     .filter((l) => l.startsWith("-") && !l.startsWith("---")).map((l) => l.slice(1));
   const added = new Set(String(msg.playbook_diff || "").split("\n")
@@ -160,7 +225,7 @@ export function showPractice(msg) {
     (rules.length ? rules.map((l) => (added.has(l.trim()) ? line(l, "added", "NEW") : line(l, "", ""))).join("")
                   : '<p class="empty">No rules yet.</p>')
     + removed.filter((l) => /^\s*[-*]\s/.test(l)).map((l) => line(l, "removed", "REMOVED")).join("")
-    + `<p class="note">After run ${esc(msg.run)}: ${msg.playbook_diff ? "changes highlighted" : "playbook unchanged"}.</p>`;
+    + `<p class="note">After run ${esc(msg.run)}, recorded ${clock(msg.at)}: ${msg.playbook_diff ? "changes highlighted" : "playbook unchanged"}.</p>`;
 }
 
 function drawChart(title, greedy) {

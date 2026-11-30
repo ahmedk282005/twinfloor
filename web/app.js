@@ -90,6 +90,70 @@ function syncControls(state) {
   for (const b of $("speeds").children) b.classList.toggle("active", Number(b.dataset.speed) === state.speed);
 }
 
+// ---------- Demo strip for the pitch: five numbered steps, keys 1–5. Uses only the existing messages. ----------
+const ROOM_TWIN_URL = "https://claude.ai/artifact/K5vWyPLnsxwqDdiH9r5w4V";
+const DEMO_COMMAND = "Bring three red boxes to packing 1";
+const DEMO_NAMES = { "morning-orders": "Morning orders", "robot-breakdown": "Robot breakdown" };
+const demoScenario = () => $("demo-scenario").value;
+
+function spotlight(el) {
+  if (!el || el.hidden) return false;
+  el.scrollIntoView({ behavior: "smooth", block: "start" });
+  el.classList.remove("flash");
+  void el.offsetWidth;                       // restart the animation
+  el.classList.add("flash");
+  return true;
+}
+
+const DEMO_STEPS = {
+  1: () => send({ type: "command", text: DEMO_COMMAND }),
+  2: () => send({ type: "control", action: "speed", value: 5 })
+        && send({ type: "run_scenario", id: demoScenario(), mode: "live" }),
+  3: () => { panels.showResultFor(demoScenario()); return spotlight($("result")); },
+  4: () => spotlight($("practice-panel")),
+  5: () => !!window.open(ROOM_TWIN_URL, "_blank", "noopener") || true,
+};
+
+function demoStep(n) {
+  const btn = document.querySelector(`.demo-btn[data-step="${n}"]`);
+  if (!btn) return;
+  const ok = DEMO_STEPS[n]();
+  btn.classList.add("pressed");
+  setTimeout(() => btn.classList.remove("pressed"), ok === false ? 150 : 700);
+  if (ok === false && n <= 2) panels.addLog({ source: "sim", text: "not connected to the server" });
+  if (ok === false && n === 3) panels.addLog({ source: "sim", text: "no results saved yet: run a scenario first" });
+  if (ok === false && n === 4) panels.addLog({ source: "sim", text: "no practice runs saved yet" });
+}
+
+for (const b of document.querySelectorAll(".demo-btn")) b.onclick = () => demoStep(Number(b.dataset.step));
+document.addEventListener("keydown", (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+  if (e.target.closest?.("input, textarea, select, [contenteditable]")) return;   // typing a command
+  if (/^[1-5]$/.test(e.key)) { e.preventDefault(); demoStep(Number(e.key)); }
+});
+
+function syncDemo() {
+  $("demo-2-sub").textContent = `${DEMO_NAMES[demoScenario()]}, live at 5×`;
+  try { localStorage.setItem("twinfloor.demo.scenario", demoScenario()); } catch { /* ignore */ }
+}
+try {
+  const savedScenario = localStorage.getItem("twinfloor.demo.scenario");
+  if (DEMO_NAMES[savedScenario]) $("demo-scenario").value = savedScenario;
+} catch { /* ignore */ }
+$("demo-scenario").onchange = syncDemo;
+syncDemo();
+$("prepare-toggle").onclick = () => {
+  const open = $("prepare").hidden;
+  $("prepare").hidden = !open;
+  $("prepare-toggle").setAttribute("aria-expanded", String(open));
+};
+$("demo-baseline").onclick = () => send({ type: "control", action: "speed", value: 20 })
+  && send({ type: "run_scenario", id: demoScenario(), mode: "live", strategy: "greedy" });
+$("demo-reset").onclick = () => send({ type: "control", action: "reset" })
+  && send({ type: "control", action: "speed", value: 1 });      // plain warehouse, 1×; saved results stay
+
+panels.restore();
+
 $("cmd").addEventListener("submit", (e) => {
   e.preventDefault();
   const text = $("text").value.trim();
