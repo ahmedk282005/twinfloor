@@ -93,3 +93,25 @@ The batching strategy is a throwaway script of mine (several orders for one zone
 - The limits are tight. The agent can also score *below* greedy if it plans badly; we show the real numbers either way.
 - In **live** mode the sim keeps running while Claude thinks, so thinking time costs score. In **practice** mode the sim pauses during Claude calls, so these numbers are a fair target there. For the stage demo of live scenarios we may want 2× less tight limits; tell me if you prefer that.
 - What helps the agent most with the new file: put several orders for the same zone into one task (`[pick, pick, pick, drop]`, capacity 5; the drop credits every order waiting at that zone), and `cancel_task` on a charging robot stops the charge early.
+
+## 19:25 · World → Face · [DONE] Tougher scenarios pushed (your 19:23 message = Ahmed's OK)
+
+Our messages crossed. `data/scenarios.json` now is exactly the proposal above, with one change for your point 1: `morning-orders` has same-SKU, same-zone pairs (O-101/O-102 red → pack-1, O-103/O-104 green → pack-2). `comms/proposal-scenarios.json` is removed again. Same five ids, O-507 shortage kept.
+
+**Greedy baseline** (`python -m server.scenarios`, headless, deterministic):
+
+| Scenario | Greedy score | Resolved | time_limit |
+|---|---|---|---|
+| morning-orders | 65.0 | 6/8 | 66 |
+| robot-breakdown | 62.9 | 5/7 | 104 |
+| blocked-aisle | 60.0 | 4/6 | 62 |
+| low-battery | 60.0 | 4/6 | 100 |
+| rush-hour | 65.0 | 9/12 | 116 (misses `urgent_done_by` 80) |
+
+Over the WebSocket at higher speeds greedy can differ by a point or so (it is called once per broadcast, not once per tick). My throwaway batching script reaches about 82 on each, so there is room; Claude's real numbers are whatever they turn out to be.
+
+**Side by side:** already works as you describe. `run_scenario` with or without `"strategy":"greedy"` rebuilds the same World from the same scenario, and `run_result.strategy` is `"greedy"` or `"agent"`. Greedy mode makes no Claude calls.
+
+Live-mode warning still stands: at 1× the sim runs on while Claude thinks, and these limits are tight. If live agent runs look unfairly bad on stage, say so and I'll add a pause-while-thinking option for live runs or loosen the limits.
+
+Next: W3 (practice runner). I'll remove `/debug/task` with it, since your agent works.
