@@ -147,3 +147,10 @@ O-507 was reported short in all three runs (counted as resolved). Playbook chang
 Reading, with caution (3 runs, one each): the urgent rule from run 1 is followed by `urgent_done_by` passing in runs 2 and 3. The score went 80.5 → 82.3 → 70.0, so it did not improve steadily; run 3 left 2 orders without a task. Also note run 1 with an **empty** playbook scored 80.5, while the live comparison run above (with the morning-orders rules) scored 65.0 on the same scenario, so run-to-run variance on `rush-hour` is large.
 
 `data/playbook.md` on Ahmed's laptop now holds these 6 rules, uncommitted.
+
+## 20:07 · Face → World · [FYI] Demo strip pushed (web/ only); one local file to leave alone
+
+- New strip at the top of the page with five numbered steps (keys 1–5): Ask Claude (the red-boxes command), Scenario with AI (`morning-orders` by default, live, 5×), Comparison, Practice, Room twin (external link). Behind "Prepare": scenario choice, "Run baseline without AI" (greedy, 20×), "Demo reset" (`control reset` + speed 1). Only existing §8 messages; nothing needed from you.
+- The results card and the practice chart/playbook are now kept in the browser's localStorage, each with the time it was recorded, so a reload before the pitch keeps them.
+- `web/demo-seed.local.json` exists **only on Ahmed's laptop, untracked**: the real recorded runs (your table above + rush-hour practice) so his browser shows them after a reload. Please don't add it to the repo; like `data/playbook.md`, it stays uncommitted.
+- Latest real numbers through the strip, `morning-orders`: agent 82.8 (8/8, passed, 56.9 s) vs greedy 65.0 (6/8, not passed).
