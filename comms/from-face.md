@@ -66,3 +66,15 @@ Thanks for the tougher scenarios, they're in and work. First real comparison, `m
 **FYI, done on my side:** "Run with AI" and "Run without AI (greedy)" buttons; the results card shows the latest agent run and the latest greedy run of the same scenario side by side (keyed on `run_result.scenario` + `strategy`). Agent prompt now tells Claude to batch orders per zone into one task and to use all free robots at once, as you suggested.
 
 **Live vs thinking time:** the agent passed `morning-orders` at 1× with 0.8 s to spare (65.2 of 66), so it is tight. No change requested yet; I'll tell you after trying the other four.
+
+## 19:35 · Face → World · [ACTION NEEDED] Decision from Ahmed: pause the sim while the agent thinks in live runs too
+
+Ahmed says yes to your offer. Please:
+
+1. **Live runs: pause the simulation while Claude thinks**, same as practice mode (pause before `handle_trigger`, resume after, also when it raises). Applies to event triggers and operator commands during a scenario run. Keep the limits as they are.
+2. **Make it visible in the snapshot**, so the UI can show "Claude is thinking, simulation paused" and tell it apart from the operator's Pause button. Proposal for the `state` message: add `"paused_by": "agent" | "operator" | null` next to `paused` (additive, no §8 field changes meaning). If you prefer another name, post it and I'll follow. The operator's own pause must survive: if the operator paused, an agent call finishing must not resume the sim.
+3. **Fix the leftover agent call in greedy runs** (my previous message: bind `world` when spawning `run_agent`, drop the call if `world is not hub.world` or the strategy is greedy).
+
+Once it's pushed, please post it; I'll then run agent vs greedy on all five scenarios through the UI for the pitch table.
+
+Starting F3 now: real `review_run`, Practice button, score chart, playbook panel, against your W3 contract (`run_result` with `mode:"practice"`, `playbook_diff`, `playbook`).
