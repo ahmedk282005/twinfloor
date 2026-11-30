@@ -66,7 +66,13 @@
     #result thead th { font-size: 12px; color: #1d2530; }
     #result tr.scores td { padding-bottom: .35rem; }
     #result .none { color: #8a94a3; font-weight: 400; }
-    #result .note { color: #5b6675; font-size: 12px; margin: .4rem 0 0; }
+    #result .note, #practice-panel .note { color: #5b6675; font-size: 12px; margin: .4rem 0 0; }
+    #chart svg { width: 100%; height: auto; display: block; }
+    #playbook { font-size: 12.5px; max-height: 16rem; overflow: auto; }
+    #playbook p { margin: .15rem 0; padding: .1rem .35rem; border-radius: 4px; }
+    #playbook p.added { background: #dff5e7; }
+    #playbook p.removed { background: #fde3e0; text-decoration: line-through; color: #8a3a34; }
+    #playbook .tag { font-size: 10.5px; font-weight: 700; margin-right: .4em; text-decoration: none; display: inline-block; }
     #result dl, #metrics { display: grid; grid-template-columns: repeat(2, auto 1fr); gap: .1rem .6rem; margin: .5rem 0 0;
                            font-size: 12.5px; }
     #result dt, #metrics dt { color: #5b6675; } #result dd, #metrics dd { margin: 0; font-weight: 500; }
@@ -101,7 +107,7 @@
     <span id="scene-name" class="meta"></span>
     <span id="status" class="badge off">Disconnected</span>
     <span id="fake-badge" class="badge" hidden>Fake mode: robots move in circles, no simulator</span>
-    <span id="thinking" class="badge" hidden>Agent is thinking…</span>
+    <span id="thinking" class="badge" hidden></span>
     <span id="clock"></span>
   </header>
   <main>
@@ -127,6 +133,10 @@
           <button id="run" class="btn primary" title="Claude manages the fleet">Run with AI</button></div>
         <div class="row"><label></label>
           <button id="run-greedy" class="btn" title="Built-in rule: the closest idle robot takes the next order. No Claude calls.">Run without AI (greedy)</button></div>
+        <div class="row"><label>Practice</label>
+          <input id="runs" type="number" min="1" max="10" value="3" title="Number of runs" style="flex:0 0 3.6rem">
+          <span style="color:#5b6675;font-size:12px">runs at 20×</span>
+          <button id="practice" class="btn" title="Runs the selected scenario several times; Claude updates the playbook after each run">Practice</button></div>
         <div class="row"><label>Disrupt</label>
           <button id="break" class="btn danger">Break bot-2</button>
           <button id="block" class="btn danger">Block aisle R2–R3</button></div>
@@ -136,6 +146,13 @@
           <button id="reset" class="btn">Reset</button></div>
       </section>
       <section id="result" hidden></section>
+      <section id="practice-panel" hidden>
+        <h2>Practice · score per run</h2>
+        <div id="chart"></div>
+        <p class="note">The robots' driving isn't learned here; the fleet manager's strategy is, through written rules.</p>
+        <h2 style="margin-top:.7rem">Playbook</h2>
+        <div id="playbook"></div>
+      </section>
       <section class="grow">
         <h2>Agent log</h2>
         <ul id="log" class="list"><li class="empty">Nothing yet.</li></ul>

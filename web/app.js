@@ -42,8 +42,8 @@ function connect() {
     if (msg.type === "scene") onScene(msg.scene);
     else if (msg.type === "state") { if (!FAKE) onState(msg); }
     else if (msg.type === "log") panels.addLog(msg);
-    else if (msg.type === "agent_status") $("thinking").hidden = !msg.thinking;
-    else if (msg.type === "run_result") panels.showResult(msg);
+    else if (msg.type === "agent_status") { thinking = !!msg.thinking; syncThinking(); }
+    else if (msg.type === "run_result") { panels.showResult(msg); if (msg.mode === "practice") panels.showPractice(msg); }
   };
 }
 
@@ -70,9 +70,22 @@ $("break").onclick = () => send({ type: "inject", event: { type: "robot_failure"
 $("block").onclick = () => send({ type: "inject", event: last.blocked
   ? { type: "unblock_area", id: AISLE.id } : { type: "block_area", ...AISLE } });
 
+$("practice").onclick = () => send({ type: "run_scenario", id: $("scenario").value, mode: "practice",
+  runs: Math.min(10, Math.max(1, Number($("runs").value) || 3)) });
+
+// "Claude is thinking" badge. If the server paused the sim for the agent (state.paused_by), say so.
+let thinking = false, pausedBy = null;
+function syncThinking() {
+  const el = $("thinking");
+  el.hidden = !thinking && pausedBy !== "agent";
+  el.textContent = pausedBy === "agent" ? "Claude is thinking, simulation paused" : "Claude is thinking…";
+}
+
 function syncControls(state) {
-  last = { paused: !!state.paused, blocked: (state.blocked || []).some((b) => b.id === AISLE.id) };
-  $("pause").textContent = last.paused ? "Resume" : "Pause";
+  pausedBy = state.paused_by ?? null;
+  syncThinking();
+  last = { paused: !!state.paused && state.paused_by !== "agent", blocked: (state.blocked || []).some((b) => b.id === AISLE.id) };
+  $("pause").textContent = last.paused && pausedBy !== "agent" ? "Resume" : "Pause";
   $("block").textContent = last.blocked ? "Unblock aisle R2–R3" : "Block aisle R2–R3";
   for (const b of $("speeds").children) b.classList.toggle("active", Number(b.dataset.speed) === state.speed);
 }

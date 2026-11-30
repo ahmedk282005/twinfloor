@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import time
 from pathlib import Path
 from typing import Awaitable, Callable
@@ -174,6 +175,72 @@ async def handle_trigger(world: World, trigger: dict,
         await emit({"type": "agent_status", "thinking": False})
 
 
+PLAYBOOK_HEADER = """# Fleet playbook
+
+Rules the fleet manager has learned from practice runs. Practice mode adds, changes and removes rules \
+here (max 12). Each rule says which run it came from.
+"""
+MAX_RULES = 12
+RULE_RE = re.compile(r"^\s*[-*]\s*(\[run \d+\].*\S)\s*$")
+
+REVIEW_PROMPT = """You coach the shift manager of a simulated warehouse robot fleet. The manager is an AI \
+that reads a short playbook of written rules before every decision and acts through these tools: \
+find_sku, assign_task (ordered steps move_to / pick / drop; several picks before one drop while within \
+the robot's capacity; a drop in a packing zone credits every open order waiting there), cancel_task, \
+send_to_charge, report_shortage, say. It gets at most 8 tool calls per decision.
+
+You get the result of one practice run, the simulator's event log and the current playbook. Work out \
+what cost score in this run (unresolved or late orders, wasted trips, idle robots, batteries, failed \
+tasks, wasted tool calls) and what rule would prevent it next time.
+
+Return the complete new rule list between <playbook> and </playbook>, one rule per line, each line as:
+- [run N] rule text
+Requirements:
+- Change at most 3 rules per run (add, reword or remove). Leave every other rule exactly as it is, \
+including its [run N] tag. Tag new or reworded rules with this run's number.
+- At most 12 rules in total. Remove rules the run shows did not help or that duplicate another rule.
+- A rule is one concrete, checkable instruction the manager can act on with its tools, general enough \
+to help in other scenarios too. No order ids or robot ids from this run.
+- If the run gives no evidence for a change, return the rules unchanged. Do not invent problems.
+Before the <playbook> block, write two or three sentences on what went wrong and why you chose these \
+changes."""
+
+
+def parse_rules(text: str) -> list[str]:
+    return [m.group(1) for line in text.splitlines() if (m := RULE_RE.match(line))]
+
+
+def render_playbook(rules: list[str]) -> str:
+    body = "\n".join(f"- {r}" for r in rules) if rules else "(no rules yet)"
+    return f"{PLAYBOOK_HEADER}\n{body}\n"
+
+
 async def review_run(result: dict, event_log: list[dict], playbook: str) -> str:
-    """Practice mode: returns the new playbook text (SPEC §7). Built in F3."""
-    return playbook
+    """Practice mode: one Claude call, returns the new playbook text (SPEC §7).
+    Raises if the call fails or the reply can't be read, so the caller keeps the old playbook."""
+    model = os.environ.get("AGENT_MODEL") or "claude-fable-5-2"
+    effort = os.environ.get("AGENT_REVIEW_EFFORT", "medium")
+    extra = {"output_config": {"effort": effort}} if effort else {}
+    run = result.get("run", 1)
+    old_rules = parse_rules(playbook)
+    brief = {k: result.get(k) for k in ("scenario", "title", "run", "score", "passed", "checks", "metrics")}
+    events = "\n".join(json.dumps(e, separators=(",", ":")) for e in event_log)
+    user = (f"This is run {run}.\n\nResult:\n{json.dumps(brief, separators=(',', ':'))}\n\n"
+            f"Score = 60·resolved + 20·max(0, 1 − sim_time/time_limit) + 10·(no collisions) + 10·(battery limit kept).\n\n"
+            f"Event log (simulated seconds in \"t\"):\n{events or '(empty)'}\n\n"
+            f"Current rules:\n" + ("\n".join(f"- {r}" for r in old_rules) or "(no rules yet)"))
+    resp = await get_client().messages.create(
+        model=model, max_tokens=MAX_TOKENS, system=REVIEW_PROMPT,
+        messages=[{"role": "user", "content": user}], **extra)
+    log.info("review call model=%s stop=%s in=%s out=%s", model, resp.stop_reason,
+             resp.usage.input_tokens, resp.usage.output_tokens)
+    if resp.stop_reason == "refusal":
+        raise ValueError("the model declined the playbook review")
+    text = "".join(b.text for b in resp.content if b.type == "text")
+    match = re.search(r"<playbook>(.*?)</playbook>", text, re.S)
+    if not match:
+        raise ValueError("playbook review reply had no <playbook> block")
+    rules = parse_rules(match.group(1))
+    if not rules and match.group(1).strip() and "no rules" not in match.group(1).lower():
+        raise ValueError("playbook review reply had no readable rules")
+    return render_playbook(rules[:MAX_RULES])

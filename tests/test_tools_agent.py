@@ -117,3 +117,33 @@ def test_loop_stops_after_eight_tool_calls(monkeypatch):
     assert len(fake.requests) == 2
     assert any("limit of 8 tool calls" in m.get("text", "") for m in out)
     assert out[-1] == {"type": "agent_status", "thinking": False}
+
+
+def test_review_run_returns_playbook_text(monkeypatch):
+    old = agent.render_playbook(["[run 1] Batch orders for the same zone into one task."])
+    reply = ("Two orders were late.\n<playbook>\n- [run 1] Batch orders for the same zone into one task.\n"
+             "- [run 2] Assign urgent orders before anything else.\n</playbook>")
+    fake = FakeClaude([_resp(SimpleNamespace(type="text", text=reply), stop="end_turn")])
+    monkeypatch.setattr(agent, "_client", fake)
+    result = {"scenario": "rush-hour", "run": 2, "score": 70.0, "passed": False, "metrics": {"resolved": 0.75}}
+    new = asyncio.run(agent.review_run(result, [{"type": "order_created", "t": 0.0}], old))
+    assert new.startswith("# Fleet playbook")
+    assert agent.parse_rules(new) == ["[run 1] Batch orders for the same zone into one task.",
+                                      "[run 2] Assign urgent orders before anything else."]
+    sent = fake.requests[0]["messages"][0]["content"]
+    assert "This is run 2" in sent and "order_created" in sent and "[run 1] Batch orders" in sent
+
+
+def test_review_run_caps_rules_and_rejects_garbage(monkeypatch):
+    many = "\n".join(f"- [run 1] rule {i}" for i in range(15))
+    fake = FakeClaude([_resp(SimpleNamespace(type="text", text=f"<playbook>\n{many}\n</playbook>"), stop="end_turn"),
+                       _resp(SimpleNamespace(type="text", text="no block here"), stop="end_turn")])
+    monkeypatch.setattr(agent, "_client", fake)
+    new = asyncio.run(agent.review_run({"run": 1}, [], ""))
+    assert len(agent.parse_rules(new)) == 12
+    try:
+        asyncio.run(agent.review_run({"run": 1}, [], ""))
+        assert False, "expected ValueError"
+    except ValueError:
+        pass
+    assert "(no rules yet)" in agent.render_playbook([])

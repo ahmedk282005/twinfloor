@@ -139,3 +139,51 @@ export function showResult(msg) {
     + COLS.map(([k, label]) => (pair[k]?.run != null ? ` · ${label.split(" (")[0].toLowerCase()}: run ${esc(pair[k].run)}` : "")).join("")
     + `. Greedy = the closest idle robot takes the next order, no Claude calls.</p>`;
 }
+
+// Practice mode: real score per run (it can go down as well as up) and the playbook with the latest changes.
+let practice = { scenario: null, scores: [] };
+
+export function showPractice(msg) {
+  const id = msg.scenario ?? "";
+  if (msg.run === 1 || practice.scenario !== id) practice = { scenario: id, scores: [] };
+  practice.scores[msg.run - 1] = msg.score;
+  $("practice-panel").hidden = false;
+  drawChart(msg.title ?? id, results[id]?.greedy?.score);
+  const removed = String(msg.playbook_diff || "").split("\n")
+    .filter((l) => l.startsWith("-") && !l.startsWith("---")).map((l) => l.slice(1));
+  const added = new Set(String(msg.playbook_diff || "").split("\n")
+    .filter((l) => l.startsWith("+") && !l.startsWith("+++")).map((l) => l.slice(1).trim()));
+  const rules = String(msg.playbook || "").split("\n").filter((l) => /^\s*[-*]\s/.test(l));
+  const line = (l, cls, tag) => `<p class="${cls}">${tag ? `<span class="tag">${tag}</span>` : ""}${esc(l.replace(/^\s*[-*]\s*/, ""))}</p>`;
+  $("playbook").innerHTML =
+    (rules.length ? rules.map((l) => (added.has(l.trim()) ? line(l, "added", "NEW") : line(l, "", ""))).join("")
+                  : '<p class="empty">No rules yet.</p>')
+    + removed.filter((l) => /^\s*[-*]\s/.test(l)).map((l) => line(l, "removed", "REMOVED")).join("")
+    + `<p class="note">After run ${esc(msg.run)}: ${msg.playbook_diff ? "changes highlighted" : "playbook unchanged"}.</p>`;
+}
+
+function drawChart(title, greedy) {
+  const W = 340, H = 150, L = 30, R = 10, T = 10, B = 24;
+  const pts = practice.scores.map((s, i) => [i + 1, s]).filter(([, s]) => s != null);
+  const n = Math.max(3, practice.scores.length);
+  const x = (run) => L + ((run - 1) / (n - 1)) * (W - L - R);
+  const y = (score) => T + (1 - score / 100) * (H - T - B);
+  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Score per practice run for ${esc(title)}">`;
+  for (const g of [0, 25, 50, 75, 100]) {
+    svg += `<line x1="${L}" x2="${W - R}" y1="${y(g)}" y2="${y(g)}" stroke="#e3e7ed"/>`
+      + `<text x="${L - 5}" y="${y(g) + 3.5}" font-size="9.5" text-anchor="end" fill="#5b6675">${g}</text>`;
+  }
+  for (let run = 1; run <= n; run++) {
+    svg += `<text x="${x(run)}" y="${H - 8}" font-size="9.5" text-anchor="middle" fill="#5b6675">run ${run}</text>`;
+  }
+  if (greedy != null) {
+    svg += `<line x1="${L}" x2="${W - R}" y1="${y(greedy)}" y2="${y(greedy)}" stroke="#8a94a3" stroke-dasharray="4 3"/>`
+      + `<text x="${W - R}" y="${y(greedy) + 11}" font-size="9.5" text-anchor="end" fill="#5b6675">without AI (greedy): ${Number(greedy).toFixed(1)}</text>`;
+  }
+  if (pts.length > 1) svg += `<polyline fill="none" stroke="#2563eb" stroke-width="2" points="${pts.map(([r, s]) => `${x(r)},${y(s)}`).join(" ")}"/>`;
+  for (const [r, s] of pts) {
+    svg += `<circle cx="${x(r)}" cy="${y(s)}" r="3.5" fill="#2563eb"/>`
+      + `<text x="${x(r)}" y="${y(s) - 7}" font-size="10" font-weight="600" text-anchor="middle" fill="#1d2530">${Number(s).toFixed(1)}</text>`;
+  }
+  $("chart").innerHTML = svg + "</svg>";
+}
