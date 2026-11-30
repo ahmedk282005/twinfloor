@@ -1,35 +1,86 @@
-// Phase 0 placeholder (created by World). From here on web/ belongs to Face & Brain.
-// Connects to /ws, shows the connection status, sends commands, prints log messages.
+// Entry point: WebSocket client + wiring between the 3D view and the panels. No game logic here.
+import { createView } from "./scene3d.js";
+import * as panels from "./panels.js";
+
 const $ = (id) => document.getElementById(id);
+const FAKE = new URLSearchParams(location.search).has("fake");
+const view = createView($("view"));
+let ws = null;
+let stopFake = null;
+
+view.onSelect((sel) => panels.select(sel));
+panels.onClose(() => view.clearSelection());
+$("fake-badge").hidden = !FAKE;
+
+function onScene(scene) {
+  $("scene-name").textContent = scene.name || "";
+  view.loadScene(scene);
+  panels.setScene(scene);
+  if (FAKE) {
+    stopFake?.();
+    stopFake = startFake(scene);
+  }
+}
+
+function onState(state) {
+  $("clock").textContent = `t = ${state.t.toFixed(1)} s · ${state.speed}×${state.paused ? " · paused" : ""}`;
+  view.applyState(state);
+  panels.setState(state);
+}
 
 function connect() {
-  const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
-  ws.onopen = () => { $("status").textContent = "Connected"; $("status").className = "on"; };
+  ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
+  ws.onopen = () => { $("status").textContent = "Connected"; $("status").className = "badge on"; };
   ws.onclose = () => {
-    $("status").textContent = "Disconnected"; $("status").className = "off";
+    $("status").textContent = "Disconnected"; $("status").className = "badge off";
     setTimeout(connect, 1000);
   };
   ws.onmessage = (e) => {
     const msg = JSON.parse(e.data);
-    if (msg.type === "scene") {
-      $("scene").textContent = `${msg.scene.name}: ${msg.scene.racks.length} racks, ${msg.scene.robots.length} robots`;
-    } else if (msg.type === "state") {
-      $("state").textContent = `t = ${msg.t.toFixed(1)} s, ${msg.speed}×${msg.paused ? ", paused" : ""}`;
-    } else if (msg.type === "log") {
-      const li = document.createElement("li");
-      li.textContent = `[${msg.source}] ${msg.text}`;
-      $("log").prepend(li);
-    }
+    if (msg.type === "scene") onScene(msg.scene);
+    else if (msg.type === "state") { if (!FAKE) onState(msg); }
+    else if (msg.type === "log") panels.addLog(msg);
   };
-  window.ws = ws;
 }
 
 $("cmd").addEventListener("submit", (e) => {
   e.preventDefault();
   const text = $("text").value.trim();
-  if (!text || window.ws?.readyState !== WebSocket.OPEN) return;
-  window.ws.send(JSON.stringify({ type: "command", text }));
+  if (!text || ws?.readyState !== WebSocket.OPEN) return;
+  ws.send(JSON.stringify({ type: "command", text }));
   $("text").value = "";
 });
+
+// ?fake=1: local "state" messages at 10 Hz so the view can be built without the simulator.
+// Same message shape as SPEC §8. Nothing here is real sim behaviour.
+function startFake(scene) {
+  const { width, length } = scene.size;
+  const slots = {};
+  for (const rack of scene.racks) for (const s of rack.slots) slots[s.id] = s.qty;
+  const slotIds = Object.keys(slots);
+  const n = scene.robots.length;
+  const battery = scene.robots.map((r) => r.battery);
+  const firstSku = scene.skus[0]?.id;
+  let t = 0;
+  const timer = setInterval(() => {
+    t = Math.round((t + 0.1) * 10) / 10;
+    const ticks = Math.round(t * 10);
+    if (ticks % 20 === 0 && slotIds.length) {          // a slot loses one item every 2 s
+      const id = slotIds[(ticks / 20) % slotIds.length];
+      slots[id] = Math.max(0, slots[id] - 1);
+    }
+    const robots = scene.robots.map((r, i) => {
+      const cx = width * (0.295 + 0.15 * (i % 5)), cz = length / 2 + (i % 2 ? 1.5 : -1.5);
+      const dir = i % 2 ? -1 : 1, a = dir * (t * 0.8 + i * 1.3);
+      battery[i] = Math.max(0, battery[i] - 0.0004);
+      return { id: r.id, x: cx + Math.cos(a) * 0.9, z: cz + Math.sin(a) * 0.9,
+               heading: a + (dir * Math.PI) / 2, status: "moving", battery: battery[i],
+               carrying: i === 0 && firstSku ? { [firstSku]: 3 } : {} };
+    });
+    const blocked = t % 20 >= 10 ? [{ id: "fake-spill", rect: [width * 0.42, length * 0.3, 1.5, 2] }] : [];
+    onState({ t, speed: 1, paused: false, robots, slots: { ...slots }, orders: [], blocked });
+  }, 100);
+  return () => clearInterval(timer);
+}
 
 connect();

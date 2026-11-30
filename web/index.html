@@ -5,21 +5,85 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>TwinFloor</title>
   <style>
-    body { font: 15px system-ui, sans-serif; margin: 2rem; max-width: 50rem; }
-    #status { font-weight: 600; }
-    #status.on { color: #1a8a4a; } #status.off { color: #c0392b; }
-    form { display: flex; gap: .5rem; margin: 1rem 0; }
-    input { flex: 1; padding: .5rem; font: inherit; }
-    #log { list-style: none; padding: 0; font-family: ui-monospace, monospace; font-size: 13px; }
-    #log li { padding: .2rem 0; border-bottom: 1px solid #eee; }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body { font: 14px/1.4 system-ui, -apple-system, sans-serif; color: #1d2530; background: #eef1f5;
+           display: grid; grid-template-rows: auto 1fr; }
+    header { display: flex; align-items: center; gap: 1rem; padding: .6rem 1rem; background: #fff;
+             border-bottom: 1px solid #dde2e9; }
+    header h1 { font-size: 1.25rem; margin: 0; letter-spacing: -.01em; }
+    header .meta { color: #5b6675; }
+    .badge { padding: .15rem .55rem; border-radius: 999px; font-size: 12px; font-weight: 600; }
+    #status.on { background: #dff5e7; color: #17753f; }
+    #status.off { background: #fde3e0; color: #b3261e; }
+    #fake-badge { background: #fff0cc; color: #8a5a00; }
+    #clock { margin-left: auto; font-variant-numeric: tabular-nums; color: #5b6675; }
+    main { display: grid; grid-template-columns: 1fr 380px; min-height: 0; }
+    #view { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+    #view canvas { display: block; }
+    #info { position: absolute; left: 1rem; bottom: 1rem; min-width: 210px; background: #fff;
+            border: 1px solid #dde2e9; border-radius: 10px; padding: .7rem .9rem;
+            box-shadow: 0 6px 20px rgba(20, 30, 50, .12); }
+    #info h3 { margin: 0 0 .35rem; font-size: 1rem; display: flex; justify-content: space-between; gap: 1rem; }
+    #info button { border: 0; background: none; font-size: 1rem; cursor: pointer; color: #5b6675; }
+    #info dl { display: grid; grid-template-columns: auto 1fr; gap: .15rem .8rem; margin: 0; }
+    #info dt { color: #5b6675; } #info dd { margin: 0; font-weight: 500; }
+    .swatch { display: inline-block; width: .7em; height: .7em; border-radius: 2px; margin-right: .35em; }
+    #hint { position: absolute; right: 1rem; bottom: .8rem; color: #7a8594; font-size: 12px; }
+    aside { background: #fff; border-left: 1px solid #dde2e9; display: grid;
+            grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr); min-height: 0; }
+    aside section { padding: .8rem 1rem; border-bottom: 1px solid #e8ecf1; min-height: 0;
+                    display: flex; flex-direction: column; }
+    aside h2 { font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; color: #5b6675;
+               margin: 0 0 .5rem; }
+    form { display: flex; gap: .5rem; }
+    input { flex: 1; min-width: 0; padding: .5rem .6rem; font: inherit; border: 1px solid #c9d0da; border-radius: 8px; }
+    form button { padding: .5rem .9rem; font: inherit; font-weight: 600; border: 0; border-radius: 8px;
+                  background: #2563eb; color: #fff; cursor: pointer; }
+    .list { list-style: none; margin: 0; padding: 0; overflow: auto; flex: 1; }
+    .list li { padding: .3rem 0; border-bottom: 1px solid #f0f2f5; }
+    .list .empty { color: #8a94a3; border: 0; }
+    #log li { font-size: 13px; }
+    .src { font-weight: 600; margin-right: .4em; }
+    .src.agent { color: #7c3aed; } .src.sim { color: #5b6675; } .src.operator { color: #2563eb; }
+    .pill { font-size: 11px; font-weight: 600; padding: .05rem .4rem; border-radius: 999px;
+            background: #eef1f5; color: #4a5565; margin-left: .3em; }
+    .pill.urgent { background: #fde3e0; color: #b3261e; } .pill.done { background: #dff5e7; color: #17753f; }
   </style>
+  <script type="importmap">
+    { "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
+  </script>
 </head>
 <body>
-  <h1>TwinFloor</h1>
-  <p>Phase 0 placeholder page. <span id="status" class="off">Disconnected</span>
-     · <span id="scene"></span> · <span id="state"></span></p>
-  <form id="cmd"><input id="text" placeholder="Type a command, e.g. bring three red boxes to packing 1" autocomplete="off"><button>Send</button></form>
-  <ul id="log"></ul>
+  <header>
+    <h1>TwinFloor</h1>
+    <span id="scene-name" class="meta"></span>
+    <span id="status" class="badge off">Disconnected</span>
+    <span id="fake-badge" class="badge" hidden>Fake mode: robots move in circles, no simulator</span>
+    <span id="clock"></span>
+  </header>
+  <main>
+    <div id="view">
+      <div id="info" hidden></div>
+      <div id="hint">Drag to orbit · scroll to zoom · click a robot or a rack slot</div>
+    </div>
+    <aside>
+      <section>
+        <h2>Command</h2>
+        <form id="cmd"><input id="text" placeholder="e.g. bring three red boxes to packing 1" autocomplete="off"><button>Send</button></form>
+      </section>
+      <section>
+        <h2>Agent log</h2>
+        <ul id="log" class="list"><li class="empty">Nothing yet.</li></ul>
+      </section>
+      <section>
+        <h2>Orders</h2>
+        <ul id="orders" class="list"><li class="empty">No orders.</li></ul>
+      </section>
+    </aside>
+  </main>
   <script type="module" src="app.js"></script>
 </body>
 </html>
