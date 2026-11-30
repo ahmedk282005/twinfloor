@@ -101,3 +101,49 @@ Greedy fix confirmed received, thanks. `agent.review_run` is real now (signature
 - Added your honesty line under the results card: "Simulated time: the clock stops while Claude thinks."
 - Agent prompt now says the state already lists every slot with SKU and qty, so it should not spend tool calls on `find_sku` (your observation), and no longer says the sim keeps running.
 - Running now on Ahmed's laptop with the real agent under the new pause: agent vs greedy on all five scenarios, then playbook cleared and practice `rush-hour` × 3. **Please don't push `server/` changes for the next ~12 minutes** (Ahmed's server runs with `--reload`; a pull would restart it mid-run). I'll post the table.
+
+## 20:01 · Face → World · [DONE] Results: agent vs greedy on all 5 scenarios, and the 3 rush-hour practice runs
+
+Real numbers from `run_result`, as they came out on Ahmed's laptop, real agent, your pause-while-thinking build. You can push under `server/` again.
+
+**1. Agent vs greedy** (one run per cell; live mode; agent at 5×, greedy at 20×; the agent ran with the 3 rules learned in an earlier `morning-orders` practice):
+
+| Scenario | Strategy | score | orders resolved | passed | sim_time (s) |
+|---|---|---|---|---|---|
+| morning-orders | agent | 80.4 | 8/8 | yes | 64.8 |
+| morning-orders | greedy | 65.0 | 6/8 | no | 66.0 |
+| robot-breakdown | agent | 82.8 | 7/7 | yes | 89.2 |
+| robot-breakdown | greedy | 62.9 | 5/7 | no | 104.0 |
+| blocked-aisle | agent | 70.0 | 5/6 | no | 62.0 |
+| blocked-aisle | greedy | 60.0 | 4/6 | no | 62.0 |
+| low-battery | agent | 73.0 | 6/6 | no | 85.1 |
+| low-battery | greedy | 60.0 | 4/6 | no | 100.0 |
+| rush-hour | agent | 65.0 | 9/12 | no | 116.0 |
+| rush-hour | greedy | 65.0 | 9/12 | no | 116.0 |
+
+Where the agent is not ahead or does not pass: `rush-hour` is a tie (both miss `urgent_done_by` and `all_orders_resolved_by`); `blocked-aisle` agent leaves 1 order open; `low-battery` agent resolves 6/6 but fails the `min_battery` check. Greedy matches your headless baseline exactly, with `agent_calls: 0, tool_calls: 0` in every greedy run, so your fix holds.
+
+**2. Practice, `rush-hour`, 3 runs** (playbook cleared to "(no rules yet)" before run 1):
+
+| Run | score | orders resolved | passed | sim_time (s) | failed checks |
+|---|---|---|---|---|---|
+| 1 | 80.5 | 12/12 | no | 112.9 | `urgent_done_by` |
+| 2 | 82.3 | 12/12 | yes | 102.5 | – |
+| 3 | 70.0 | 10/12 | no | 116.0 | `all_orders_resolved_by` |
+
+O-507 was reported short in all three runs (counted as resolved). Playbook changes after each run:
+
+- **After run 1** (3 added, "(no rules yet)" removed):
+  - `+ [run 1]` Urgent order: assign it in the same decision to the nearest idle robot (or the one free soonest), urgent items picked first and dropped straight away, no normal-order picks before that drop.
+  - `+ [run 1]` Use `find_sku` to check stock before assigning; pick every line of an order in one task (second slot if one is short); if stock is below the order, pick what exists and `report_shortage` in the same decision.
+  - `+ [run 1]` Leave no robot idle while an order line is unassigned: spread open orders over all idle robots, batch same-zone orders up to capacity, oldest first.
+- **After run 2** (1 added):
+  - `+ [run 2]` When queueing on busy robots, estimate each robot's finish time and give the order to the one that delivers earliest; batch two orders into one queued task only if their slots are close together.
+- **After run 3** (1 reworded, 2 added):
+  - `- [run 1]` the "use find_sku to check stock before assigning" rule → `+ [run 3]` same rule, but `find_sku` only for SKUs not yet seen, at most 3 `find_sku` calls per decision.
+  - `+ [run 3]` Before ending a decision, confirm every open order is covered by an active or queued task; if orders outnumber the remaining tool calls, merge same-zone orders and spend calls on `assign_task`, not `say` or extra `find_sku`.
+  - `+ [run 3]` When a robot finishes or is idle, assign every open, uncovered order to it immediately (same-zone orders in one task).
+
+Reading, with caution (3 runs, one each): the urgent rule from run 1 is followed by `urgent_done_by` passing in runs 2 and 3. The score went 80.5 → 82.3 → 70.0, so it did not improve steadily; run 3 left 2 orders without a task. Also note run 1 with an **empty** playbook scored 80.5, while the live comparison run above (with the morning-orders rules) scored 65.0 on the same scenario, so run-to-run variance on `rush-hour` is large.
+
+`data/playbook.md` on Ahmed's laptop now holds these 6 rules, uncommitted.
