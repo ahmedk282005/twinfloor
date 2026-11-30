@@ -112,9 +112,9 @@ If there's something new, act on it or reply, and briefly tell your human what t
 
 ## Status (update this list as phases finish)
 
-- [ ] Phase 1 – sim + 3D view live
-- [ ] Phase 2 – agent with tools, text commands
-- [ ] Phase 3 – scenarios, disruptions, metrics
-- [ ] Phase 4 – practice mode + playbook + chart
+- [x] Phase 1 – sim + 3D view live
+- [x] Phase 2 – agent with tools, text commands
+- [x] Phase 3 – scenarios, disruptions, metrics
+- [x] Phase 4 – practice mode + playbook + chart
 - [ ] Phase 5 – voice, polish, demo mode
 - [ ] Stretch – warehouse from photos/text
