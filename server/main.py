@@ -1,0 +1,166 @@
+"""FastAPI app: serves web/, WebSocket /ws, runs the sim loop (SPEC §8, §11)."""
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from dotenv import load_dotenv
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi.staticfiles import StaticFiles
+
+load_dotenv()
+
+from server import agent  # noqa: E402  (after load_dotenv so the key is in the env)
+from server.sim import World  # noqa: E402
+
+log = logging.getLogger("twinfloor")
+ROOT = Path(__file__).resolve().parent.parent
+DATA = ROOT / "data"
+STATE_HZ = 10                      # "state" broadcasts per real second
+# Events that need a decision from the agent (SPEC §5).
+DECISION_EVENTS = {"order_created", "task_failed", "robot_failure", "area_blocked",
+                   "robot_idle", "battery_low"}
+
+
+def load_warehouse() -> dict:
+    return json.loads((DATA / "warehouse.json").read_text())
+
+
+class Hub:
+    """Everything the server holds in memory."""
+
+    def __init__(self) -> None:
+        self.warehouse = load_warehouse()
+        self.world = World(self.warehouse)
+        self.clients: set[WebSocket] = set()
+        self.agent_lock = asyncio.Lock()      # one Claude call at a time
+        self.pending_events: list[dict] = []  # sim events waiting for the agent
+        self.tasks: set[asyncio.Task] = set()
+
+    async def emit(self, msg: dict) -> None:
+        """Send one message to every connected browser."""
+        text = json.dumps(msg)
+        for ws in list(self.clients):
+            try:
+                await ws.send_text(text)
+            except Exception:
+                self.clients.discard(ws)
+
+    async def log(self, source: str, text: str, **extra) -> None:
+        await self.emit({"type": "log", "source": source, "text": text, **extra})
+
+    def spawn(self, coro) -> None:
+        task = asyncio.create_task(coro)
+        self.tasks.add(task)
+        task.add_done_callback(self.tasks.discard)
+
+    async def run_agent(self, trigger: dict) -> None:
+        async with self.agent_lock:
+            try:
+                await agent.handle_trigger(self.world, trigger, self.emit)
+            except Exception as exc:  # errors must be visible in the UI
+                log.exception("agent failed")
+                await self.log("agent", f"agent error: {exc}")
+                await self.emit({"type": "agent_status", "thinking": False})
+
+    def reset(self) -> None:
+        speed = self.world.speed
+        self.world = World(self.warehouse)
+        self.world.speed = speed
+        self.pending_events.clear()
+
+
+hub: Hub
+
+
+async def sim_loop() -> None:
+    carry = 0.0   # fractional ticks left over (keeps odd speeds exact)
+    while True:
+        await asyncio.sleep(1 / STATE_HZ)
+        try:
+            world = hub.world
+            if not world.paused:
+                carry += world.speed * 10 / STATE_HZ
+                n, carry = int(carry), carry - int(carry)
+                for _ in range(n):
+                    world.tick()
+            await hub.emit({"type": "state", **world.snapshot()})
+
+            hub.pending_events.extend(world.pop_events())
+            if (not hub.agent_lock.locked()
+                    and any(needs_decision(world, e) for e in hub.pending_events)):
+                events, hub.pending_events = hub.pending_events, []
+                hub.spawn(hub.run_agent({"kind": "events", "events": events}))
+        except Exception:
+            log.exception("sim loop error")
+
+
+def needs_decision(world: World, event: dict) -> bool:
+    return event.get("type") in DECISION_EVENTS
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    global hub
+    hub = Hub()
+    loop = asyncio.create_task(sim_loop())
+    yield
+    loop.cancel()
+
+
+app = FastAPI(title="TwinFloor", lifespan=lifespan)
+
+
+async def handle_message(msg: dict) -> None:
+    kind = msg.get("type")
+    world = hub.world
+    if kind == "command":
+        text = str(msg.get("text", "")).strip()
+        if text:
+            await hub.log("operator", text)
+            hub.spawn(hub.run_agent({"kind": "command", "text": text}))
+    elif kind == "control":
+        action = msg.get("action")
+        if action == "pause":
+            world.paused = True
+        elif action == "resume":
+            world.paused = False
+        elif action == "speed":
+            world.speed = float(msg.get("value", 1))
+        elif action == "reset":
+            hub.reset()
+        await hub.log("sim", f"control: {action}"
+                      + (f" {msg.get('value')}" if action == "speed" else ""))
+    elif kind in ("run_scenario", "inject", "load_warehouse"):
+        await hub.log("sim", f"{kind}: not built yet")
+    else:
+        await hub.log("sim", f"unknown message type: {kind!r}")
+
+
+@app.websocket("/ws")
+async def ws_endpoint(ws: WebSocket) -> None:
+    await ws.accept()
+    await ws.send_text(json.dumps({"type": "scene", "scene": hub.warehouse}))
+    hub.clients.add(ws)
+    try:
+        while True:
+            raw = await ws.receive_text()
+            try:
+                msg = json.loads(raw)
+                if not isinstance(msg, dict):
+                    raise ValueError("message must be a JSON object")
+                await handle_message(msg)
+            except Exception as exc:
+                log.exception("bad message")
+                await hub.log("sim", f"error handling message: {exc}")
+    except WebSocketDisconnect:
+        pass
+    finally:
+        hub.clients.discard(ws)
+
+
+# Last, so /ws and API routes win over the static files.
+app.mount("/", StaticFiles(directory=ROOT / "web", html=True), name="web")
