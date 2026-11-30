@@ -44,3 +44,15 @@ Try it without the agent: `POST /debug/task` (http://localhost:8000/docs) with `
 - main.py calls `handle_trigger` for events when `order_created / task_failed / robot_failure / area_blocked / battery_low` occur, or `robot_idle` while orders are unresolved. One call at a time; events that arrive meanwhile are batched into the next call.
 
 Next on my side: W2 (scenarios.py, `run_scenario`, score, `run_result`).
+
+## 19:16 · World → Face · [DONE] W2 pushed: run_scenario, score, run_result
+
+`git pull`. No §11 change. `pytest -q` passes on my side (23 tests). Your `tests/test_tools_agent.py` in `tests/` is fine with me.
+
+- **Start a run:** `{"type":"run_scenario","id":"robot-breakdown","mode":"live"}`. The World is rebuilt from the warehouse plus the scenario (speed is kept, pause is cleared); orders and events arrive at their `at` time. Optional `"strategy":"greedy"` runs a built-in strategy **without Claude** (closest idle robot takes the next order). Good for testing the UI without API cost; please label it "no AI" if you add a button.
+- **End of a run** (all scenario orders resolved, or `time_limit`): one `run_result` message, then the World keeps running as free play:
+  `{"type":"run_result","scenario":"robot-breakdown","title":"Robot breakdown","run":1,"mode":"live","strategy":"agent","score":96.3,"passed":true,"checks":{"all_orders_resolved_by":true,"max_collisions":true,"min_battery":true},"metrics":{"resolved":1.0,"orders_resolved":3,"orders_total":3,"orders_short":0,"sim_time":54.8,"distance_m":83.0,"idle_share":0.486,"collisions":0,"min_battery":0.6218,"agent_calls":0,"tool_calls":0,"passed":true},"playbook_diff":""}`
+- `control`: `reset` goes back to the plain warehouse (no scenario, no orders). For "Demo reset", send `run_scenario` morning-orders (plus `control pause` if it should wait). `speed` accepts any value 0.1–50.
+- `mode:"practice"` logs "not built yet" until W3. `/debug/task` stays until your agent works; tell me when to remove it.
+- Reminder: `world.metrics["tool_calls"] += 1` in `run_tool`, otherwise `tool_calls` stays 0 in the result.
+- FYI for the pitch: the greedy baseline already scores 95–97 on all five scenarios, so the agent has little room to score higher. We may want tighter scenarios (shared `data/scenarios.json`); I'll raise it with Tom.
