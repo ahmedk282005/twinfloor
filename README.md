@@ -33,42 +33,56 @@ Why the split: Claude takes seconds to answer, while robots need decisions many 
 1. **Ask the organisers** whether you may bring prepared specs and prompts. Usually that's fine, but don't bring pre-written code; the build happens on site.
 2. **Install:** Python 3.11+, Git, Chrome, and Claude Code. Make sure you can select Fable 5.2 in Claude Code (`/model`).
 3. **API key:** the app itself calls Claude (the agent), and that's separate from Claude Code writing the code. Get an Anthropic API key with some credit, and put it in `.env` on the day. Never commit it.
-4. **Rehearse Phase 0** from `PROMPTS.md` once at home in a throwaway folder: set up the skeleton, start the server, see the scene arrive. Then delete it. You'll know the setup steps work on your laptop.
-5. **GitHub repo:** create an empty private repo, add your teammates, and put these 7 files in it (`README.md`, `CLAUDE.md`, `SPEC.md`, `PROMPTS.md`, `data/warehouse.json`, `data/scenarios.json`, `data/playbook.md`).
-6. **Mic test:** open any site that uses the Web Speech API in Chrome and check that speech recognition works on your laptop.
+4. **Rehearse Phase 0** from `PROMPTS.md` once at home in a throwaway folder: set up the skeleton, start the server, see the scene arrive. Then delete it. ✅ Ahmed has done this. Your partner should do it too (World runs Phase 0 at the event).
+5. **GitHub repo:** ✅ done: [github.com/ahmedk282005/twinfloor](https://github.com/ahmedk282005/twinfloor) (private). Invite your partner (Settings → Collaborators), and have them test `git clone` on their laptop before the event.
+6. **Mic test (optional):** voice is a bonus for two people. If you want it, check in Chrome that speech recognition works on the laptop you'll demo from.
 7. **Phone hotspot** as a backup in case the venue Wi-Fi is slow (API calls and the voice input need internet).
 
-## Team split (3 people)
+## Team split (2 people)
 
-| Person | Owns | Phases |
+Two roles, each with its **own files**. You work in parallel with your own Claude Code session, and the parts meet through the Python interface in SPEC §11. The rule: **only edit your own files.** If you need a change in your partner's file, ask them (or their Claude) to make it.
+
+| Role | Owns (files) | Builds |
 |---|---|---|
-| A | Simulator, scenarios, metrics (Python) | 1A, 3 |
-| B | 3D view and UI panels, voice | 1B, 5 |
-| C (you?) | Agent, tools, practice loop, **pitch** | 2, 4, pitch |
+| **World** (your partner) | `server/main.py`, `sim.py`, `pathfinding.py`, `validate.py`, `scenarios.py`, `practice.py`, `tests/` | The simulator, the server loop, scenarios, metrics, the practice runner |
+| **Face & Brain** (you, Ahmed) | `web/*`, `server/agent.py`, `server/tools.py` | The 3D view and all panels, the Claude agent with its tools, the playbook update, **the pitch** |
 
-Everyone uses their own Claude Code session in the same repo. `SPEC.md` is what keeps the parts compatible. Commit small and often; if two people edit the same file, talk first.
-
-With 2 people: A does the simulator and the 3D view, C does the agent, practice loop and pitch.
+Why this split: the 3D view and the simulator can be built at the same time (the view has a fake mode), and the agent only needs the `World` interface, not a finished simulator. Swap the roles if your partner would rather do the agent; the split works either way.
 
 ## Timeline (build time 18:40–20:40)
 
-| Time | Goal | Done when |
-|---|---|---|
-| 18:20–18:40 | Kickoff, team, Phase 0 | Server runs, scene arrives in the browser |
-| 18:40–19:15 | Phase 1: sim + 3D view | Robots drive in 3D, stock changes |
-| 19:15–19:45 | Phase 2: agent | A typed command makes a robot do the job |
-| 19:45–20:10 | Phase 3: scenarios | Breakdown scenario: work gets reassigned, score shown |
-| 20:10–20:30 | Phase 4: practice mode | 3 runs, chart, playbook |
-| 20:30–20:40 | Phase 5 + **feature freeze** | Voice works, demo rehearsed twice |
+| Time | World (partner) | Face & Brain (Ahmed) | Together: done when |
+|---|---|---|---|
+| 18:20–18:40 | Phase 0: skeleton + interface stubs, push | Clone, venv, `.env` with the API key, pull the skeleton | Both see "Connected" in the browser |
+| 18:40–19:15 | **W1:** simulator, pathfinding, tests, state broadcast | **F1:** 3D view with `?fake=1` | **Checkpoint 1 (19:15):** real robots drive in your 3D view |
+| 19:15–19:50 | **W2:** scenarios, metrics, disruption events, `run_result` | **F2:** agent + tools, command bar, agent log | **Checkpoint 2 (19:50):** a typed command moves a robot; the breakdown scenario gives a score |
+| 19:50–20:15 | **W3:** practice runner (N runs at 20×, pauses while the agent thinks) | **F3:** playbook update (`review_run`), score chart, results and playbook panels | **Checkpoint 3 (20:15):** 3 practice runs, chart, playbook |
+| 20:15–20:25 | Start the practice runs for the pitch, fix bugs | Demo reset button; voice **only if everything else works** | Demo path runs end to end |
+| 20:25–20:40 | **Feature freeze.** Rehearse twice, record the backup video | Same, and run through the pitch | Ready for stage |
 
-**Hard rule:** at 20:30 nothing new gets built. Rehearse, and record a backup screen video of the full demo, in case something fails on stage.
+**At each checkpoint:** both stop, commit, `git pull`, and run the whole thing together for 5 minutes. Problems found at a checkpoint are cheap; problems found at 20:35 aren't.
+
+**What we cut for two people:** voice is optional (typing works just as well in the demo), and the "warehouse from photos" stretch is dropped. Mention it in the pitch as the vision instead, and show the room twin you already built as proof that photos to model works.
+
+**Hard rule:** at 20:25 nothing new gets built. Rehearse, and record a backup screen video of the full demo, in case something fails on stage.
+
+### Git for two people (the 4 commands you need)
+
+```bash
+git pull --rebase            # get your partner's latest work first
+git add -A                   # stage your changes (.gitignore keeps .env out)
+git commit -m "F2: agent can assign tasks"
+git push
+```
+
+Because each of you owns separate files, conflicts should be rare. If `git pull` reports a conflict anyway, don't guess: ask Claude Code "help me resolve this merge conflict, and explain what each side changed".
 
 ## 3-minute pitch
 
 1. **Problem (20 s):** Logistics hubs are adding robot fleets, but every change (a new layout, more robots, a new strategy) is tested on the real floor. Building simulations for this today is slow, specialist work.
 2. **Live demo (2 min):**
    - The 3D twin with robots and live stock. "This is a warehouse as a scene file; the same pipeline works from photos." (Show the room twin or the photo stretch if it's done.)
-   - Say one command into the mic, and a robot does it while the agent log explains the decision.
+   - Type (or, if voice made it in, say) one command, and a robot does it while the agent log explains the decision.
    - Press "break bot-2": Claude reassigns the work, and the order still arrives.
    - Show the practice chart and playbook. **Run the practice runs before the pitch**, since 3 runs take a few minutes, and show the result: "It practised rush hour three times; here's what it learned."
 3. **Vision (30 s):** A twin of every hub. Logistics teams test strategies overnight in simulation before changing anything real. Honest limits: today it's the fleet's decisions that improve, not robot motion; physics-level training would plug in later through simulators like Isaac Sim.

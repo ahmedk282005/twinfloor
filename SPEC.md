@@ -192,3 +192,54 @@ Every message is one flat JSON object: a `type` field plus the payload fields fr
 ## 10. Voice
 
 The browser's Web Speech API (`SpeechRecognition` / `webkitSpeechRecognition`, works in Chrome). Press and hold the mic, release, and the transcript goes into the command bar and is sent. Chrome's speech recognition needs an internet connection. The text box always works as a fallback.
+
+## 11. Python interfaces between the two roles
+
+The team has two roles with separate files (see README). These signatures are how their code meets. Phase 0 creates them as **stubs** (correct signatures, `raise NotImplementedError` or trivial bodies), so both roles can build against them from minute one.
+
+**Owned by World** (`server/sim.py`):
+
+```python
+class World:
+    t: float          # simulated seconds
+    speed: float      # 1, 2, 5, 20
+    paused: bool
+    metrics: dict     # live metrics, keys as in §7
+
+    def __init__(self, warehouse: dict, scenario: dict | None = None): ...
+    def tick(self) -> None                       # advance 0.1 simulated seconds
+    def snapshot(self) -> dict                   # payload of the "state" message (§8), without "type"
+    def summary(self) -> dict                    # compact state for the agent's get_state tool
+    def find_sku(self, sku: str) -> list[dict]   # [{"slot", "qty", "distances": {robot_id: metres}}]
+    def assign_task(self, robot: str, steps: list[dict], order: str | None = None) -> str
+                                                 # returns task id; raises ValueError("clear reason") if invalid
+    def cancel_task(self, robot: str) -> None
+    def send_to_charge(self, robot: str) -> str  # returns task id
+    def report_shortage(self, order: str, note: str) -> None
+    def inject(self, event: dict) -> None        # any scenario event (§6), e.g. from a UI button
+    def pop_events(self) -> list[dict]           # sim events since the last call (§3 list), each {"type", "t", ...}
+```
+
+**Owned by Face & Brain** (`server/agent.py`, `server/tools.py`):
+
+```python
+# tools.py
+TOOL_SCHEMAS: list[dict]                                 # Anthropic tool definitions for §4
+def run_tool(world: World, name: str, args: dict) -> dict  # never raises: errors come back as {"error": "..."}
+
+# agent.py
+async def handle_trigger(world: World, trigger: dict, emit: Callable[[dict], Awaitable[None]]) -> None
+    # trigger: {"kind": "command", "text": ...} or {"kind": "events", "events": [...]}
+    # emit: sends a message to the browser, e.g. {"type": "log", ...} or {"type": "agent_status", ...}
+async def review_run(result: dict, event_log: list[dict], playbook: str) -> str
+    # practice mode: returns the new playbook text (§7)
+```
+
+**Who calls what** (`server/main.py`, owned by World):
+
+- Every real tick slot: run `world.tick()` as often as `speed` requires (none while `paused`), then broadcast `world.snapshot()` as a `state` message 10× per real second.
+- On a `command` message from the browser: `await agent.handle_trigger(world, {"kind": "command", "text": ...}, emit)`.
+- After ticks: `world.pop_events()`. If any event needs a decision (§5) and the agent isn't busy, call `handle_trigger` with `{"kind": "events", ...}`; otherwise keep them for the next call.
+- Practice mode (`practice.py`): set `world.paused = True` while `handle_trigger` runs; after each run call `agent.review_run(...)` and write the returned text to `data/playbook.md`.
+
+**Rule:** if a role needs a different signature, change it here first, push, and tell the partner.

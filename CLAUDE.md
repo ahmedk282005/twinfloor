@@ -48,6 +48,18 @@ twinfloor/
     test_pathfinding.py  test_sim.py
 ```
 
+## Team: two roles, separate files
+
+Two people build in parallel, each with their own Claude Code session. At the start of a session the person says which role they have. **Only edit files of that role.** If a change is needed in the other role's file, don't make it: describe it so the person can pass it on.
+
+| Role | Files |
+|---|---|
+| **World** | `server/main.py`, `server/sim.py`, `server/pathfinding.py`, `server/validate.py`, `server/scenarios.py`, `server/practice.py`, `tests/` |
+| **Face & Brain** | `web/*`, `server/agent.py`, `server/tools.py` |
+| Shared (change only after agreeing) | `SPEC.md`, `CLAUDE.md`, `data/*`, `requirements.txt` |
+
+The roles meet through the Python interface in SPEC §11. Build against that interface, not against the other role's internals. Before pushing, run `git pull --rebase`.
+
 ## Tech choices (don't change without asking)
 
 - Python 3.11+, FastAPI, uvicorn, the `anthropic` Python SDK, python-dotenv, pytest. Nothing else unless it saves real time.
