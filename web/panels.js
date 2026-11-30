@@ -138,9 +138,9 @@ function merge(saved) {
 
 export async function restore() {
   try { merge(JSON.parse(localStorage.getItem(STORE_KEY) || "null")); } catch { /* ignore broken data */ }
-  try {                                     // optional, untracked: real runs recorded on this laptop
+  try {                                     // optional, untracked: real practice runs recorded on this laptop.
     const r = await fetch("demo-seed.local.json", { cache: "no-store" });
-    if (r.ok) merge(await r.json());
+    if (r.ok) merge({ practice: (await r.json()).practice });   // practice only: never refills the comparison
   } catch { /* no seed file */ }
   save();
   if (store.lastResult && results[store.lastResult]) renderResult(store.lastResult);
@@ -157,6 +157,17 @@ export function showResult(msg) {
   if (store.practice?.scenario === id) renderPractice();    // the greedy line in the chart may have changed
 }
 
+// "Clear comparison": empties the results card (both columns, every scenario) and its saved copy.
+// The practice chart and playbook stay.
+export function clearResults() {
+  for (const id of Object.keys(results)) delete results[id];
+  store.lastResult = null;
+  save();
+  $("result").hidden = true;
+  $("result").innerHTML = "";
+  if (store.practice) renderPractice();     // redraw without the greedy line
+}
+
 // Show the comparison for one scenario (used by the demo strip). Returns false if nothing is saved for it.
 export function showResultFor(id) {
   if (!results[id]) return false;
@@ -169,7 +180,8 @@ export function showResultFor(id) {
 function renderResult(id) {
   const pair = results[id];
   const title = pair.agent?.title ?? pair.greedy?.title ?? id;
-  const cell = (m, f) => (m ? f(m) : '<span class="none">not run yet</span>');
+  const cell = (m, f, k) => (m ? f(m)
+    : `<span class="none">${k === "agent" && pair.greedy ? "Waiting for run…" : "not run yet"}</span>`);
   const MAIN = ["sim_time", "distance_m", "collisions", "tool_calls"];
   const row = (key) => `<tr><td>${esc(key)}</td>`
     + COLS.map(([k]) => `<td>${pair[k] ? esc(fmt(pair[k].metrics?.[key] ?? "–")) : ""}</td>`).join("") + "</tr>";
@@ -182,7 +194,7 @@ function renderResult(id) {
         const passed = m.passed ?? m.metrics?.passed;
         return `<span class="score">${m.score != null ? esc(Number(m.score).toFixed(1)) : "–"}</span>`
           + (passed == null ? "" : `<br><span class="pill ${passed ? "done" : "urgent"}">${passed ? "passed" : "not passed"}</span>`);
-      })}</td>`).join("") + "</tr>"
+      }, k)}</td>`).join("") + "</tr>"
     + (pair.agent?.metrics?.orders_total != null || pair.greedy?.metrics?.orders_total != null
         ? `<tr><td>orders resolved</td>` + COLS.map(([k]) => `<td>${pair[k]
             ? esc(`${pair[k].metrics?.orders_resolved ?? "–"}/${pair[k].metrics?.orders_total ?? "–"}`) : ""}</td>`).join("") + "</tr>" : "")

@@ -152,6 +152,8 @@ $("demo-baseline").onclick = () => send({ type: "control", action: "speed", valu
 $("demo-reset").onclick = () => send({ type: "control", action: "reset" })
   && send({ type: "control", action: "speed", value: 1 });      // plain warehouse, 1×; saved results stay
 
+$("demo-clear").onclick = () => panels.clearResults();
+
 panels.restore();
 
 $("cmd").addEventListener("submit", (e) => {
