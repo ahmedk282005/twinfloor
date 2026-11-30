@@ -3,9 +3,9 @@
     {
       "id": "morning-orders",
       "title": "Normal morning",
-      "description": "Three ordinary orders. The baseline every strategy should pass.",
+      "description": "Eight small orders in two waves, some for the same SKU and zone. One robot with a full load beats one trip per order.",
       "seed": 1,
-      "time_limit": 300,
+      "time_limit": 66,
       "start": {},
       "orders": [
         {
@@ -14,7 +14,7 @@
           "lines": [
             {
               "sku": "SKU-RED",
-              "qty": 3
+              "qty": 2
             }
           ],
           "to": "pack-1",
@@ -22,14 +22,22 @@
         },
         {
           "id": "O-102",
-          "at": 5,
+          "at": 0,
           "lines": [
             {
-              "sku": "SKU-BLU",
-              "qty": 2
-            },
+              "sku": "SKU-RED",
+              "qty": 1
+            }
+          ],
+          "to": "pack-1",
+          "priority": "normal"
+        },
+        {
+          "id": "O-103",
+          "at": 0,
+          "lines": [
             {
-              "sku": "SKU-YEL",
+              "sku": "SKU-GRN",
               "qty": 2
             }
           ],
@@ -37,21 +45,73 @@
           "priority": "normal"
         },
         {
-          "id": "O-103",
-          "at": 15,
+          "id": "O-104",
+          "at": 0,
           "lines": [
             {
-              "sku": "SKU-TEA",
-              "qty": 4
+              "sku": "SKU-GRN",
+              "qty": 1
+            }
+          ],
+          "to": "pack-2",
+          "priority": "normal"
+        },
+        {
+          "id": "O-105",
+          "at": 20,
+          "lines": [
+            {
+              "sku": "SKU-ORA",
+              "qty": 2
             }
           ],
           "to": "pack-1",
+          "priority": "normal"
+        },
+        {
+          "id": "O-106",
+          "at": 20,
+          "lines": [
+            {
+              "sku": "SKU-TEA",
+              "qty": 2
+            }
+          ],
+          "to": "pack-1",
+          "priority": "normal"
+        },
+        {
+          "id": "O-107",
+          "at": 20,
+          "lines": [
+            {
+              "sku": "SKU-GRY",
+              "qty": 1
+            }
+          ],
+          "to": "pack-2",
+          "priority": "normal"
+        },
+        {
+          "id": "O-108",
+          "at": 20,
+          "lines": [
+            {
+              "sku": "SKU-RED",
+              "qty": 1
+            },
+            {
+              "sku": "SKU-YEL",
+              "qty": 1
+            }
+          ],
+          "to": "pack-2",
           "priority": "normal"
         }
       ],
       "events": [],
       "success": {
-        "all_orders_resolved_by": 240,
+        "all_orders_resolved_by": 66,
         "max_collisions": 0,
         "min_battery": 0.05
       }
@@ -59,9 +119,9 @@
     {
       "id": "robot-breakdown",
       "title": "Robot breakdown",
-      "description": "bot-2 fails in the middle of a task. Its work must be picked up by another robot.",
+      "description": "bot-2 fails in the middle of a task and bot-3 a little later. Their work must be picked up by the two robots left.",
       "seed": 2,
-      "time_limit": 300,
+      "time_limit": 104,
       "start": {},
       "orders": [
         {
@@ -90,11 +150,59 @@
         },
         {
           "id": "O-203",
-          "at": 10,
+          "at": 0,
           "lines": [
             {
               "sku": "SKU-RED",
               "qty": 4
+            }
+          ],
+          "to": "pack-1",
+          "priority": "normal"
+        },
+        {
+          "id": "O-204",
+          "at": 0,
+          "lines": [
+            {
+              "sku": "SKU-TEA",
+              "qty": 2
+            }
+          ],
+          "to": "pack-1",
+          "priority": "normal"
+        },
+        {
+          "id": "O-205",
+          "at": 30,
+          "lines": [
+            {
+              "sku": "SKU-BLU",
+              "qty": 2
+            }
+          ],
+          "to": "pack-2",
+          "priority": "normal"
+        },
+        {
+          "id": "O-206",
+          "at": 30,
+          "lines": [
+            {
+              "sku": "SKU-YEL",
+              "qty": 2
+            }
+          ],
+          "to": "pack-2",
+          "priority": "normal"
+        },
+        {
+          "id": "O-207",
+          "at": 30,
+          "lines": [
+            {
+              "sku": "SKU-GRY",
+              "qty": 1
             }
           ],
           "to": "pack-1",
@@ -106,10 +214,15 @@
           "at": 25,
           "type": "robot_failure",
           "robot": "bot-2"
+        },
+        {
+          "at": 45,
+          "type": "robot_failure",
+          "robot": "bot-3"
         }
       ],
       "success": {
-        "all_orders_resolved_by": 270,
+        "all_orders_resolved_by": 104,
         "max_collisions": 0,
         "min_battery": 0.05
       }
@@ -117,9 +230,9 @@
     {
       "id": "blocked-aisle",
       "title": "Blocked aisle",
-      "description": "A spill blocks the aisle between R2 and R3. Robots must route around it without deadlocks.",
+      "description": "Spills block the cross aisles at both ends of the racks for a while. Robots must take the long way round, so it matters which slot and which robot are used.",
       "seed": 3,
-      "time_limit": 300,
+      "time_limit": 62,
       "start": {},
       "orders": [
         {
@@ -136,7 +249,7 @@
         },
         {
           "id": "O-302",
-          "at": 5,
+          "at": 0,
           "lines": [
             {
               "sku": "SKU-TEA",
@@ -148,7 +261,7 @@
         },
         {
           "id": "O-303",
-          "at": 20,
+          "at": 0,
           "lines": [
             {
               "sku": "SKU-GRY",
@@ -156,6 +269,42 @@
             }
           ],
           "to": "pack-2",
+          "priority": "normal"
+        },
+        {
+          "id": "O-304",
+          "at": 20,
+          "lines": [
+            {
+              "sku": "SKU-RED",
+              "qty": 2
+            }
+          ],
+          "to": "pack-1",
+          "priority": "normal"
+        },
+        {
+          "id": "O-305",
+          "at": 20,
+          "lines": [
+            {
+              "sku": "SKU-BLU",
+              "qty": 2
+            }
+          ],
+          "to": "pack-2",
+          "priority": "normal"
+        },
+        {
+          "id": "O-306",
+          "at": 20,
+          "lines": [
+            {
+              "sku": "SKU-GRN",
+              "qty": 2
+            }
+          ],
+          "to": "pack-1",
           "priority": "normal"
         }
       ],
@@ -172,13 +321,29 @@
           ]
         },
         {
+          "at": 15,
+          "type": "block_area",
+          "id": "spill-2",
+          "rect": [
+            5.0,
+            0.0,
+            9.0,
+            2.0
+          ]
+        },
+        {
           "at": 200,
           "type": "unblock_area",
           "id": "spill-1"
+        },
+        {
+          "at": 200,
+          "type": "unblock_area",
+          "id": "spill-2"
         }
       ],
       "success": {
-        "all_orders_resolved_by": 280,
+        "all_orders_resolved_by": 62,
         "max_collisions": 0,
         "min_battery": 0.05
       }
@@ -188,7 +353,7 @@
       "title": "Low batteries",
       "description": "All robots start low and there are only 3 chargers for 4 robots. No robot may run flat.",
       "seed": 4,
-      "time_limit": 360,
+      "time_limit": 100,
       "start": {
         "robots": {
           "bot-1": {
@@ -220,7 +385,7 @@
         },
         {
           "id": "O-402",
-          "at": 10,
+          "at": 0,
           "lines": [
             {
               "sku": "SKU-BLU",
@@ -232,7 +397,7 @@
         },
         {
           "id": "O-403",
-          "at": 30,
+          "at": 0,
           "lines": [
             {
               "sku": "SKU-GRN",
@@ -241,21 +406,57 @@
           ],
           "to": "pack-1",
           "priority": "normal"
+        },
+        {
+          "id": "O-404",
+          "at": 30,
+          "lines": [
+            {
+              "sku": "SKU-YEL",
+              "qty": 2
+            }
+          ],
+          "to": "pack-2",
+          "priority": "normal"
+        },
+        {
+          "id": "O-405",
+          "at": 30,
+          "lines": [
+            {
+              "sku": "SKU-ORA",
+              "qty": 3
+            }
+          ],
+          "to": "pack-1",
+          "priority": "normal"
+        },
+        {
+          "id": "O-406",
+          "at": 30,
+          "lines": [
+            {
+              "sku": "SKU-TEA",
+              "qty": 2
+            }
+          ],
+          "to": "pack-2",
+          "priority": "normal"
         }
       ],
       "events": [],
       "success": {
-        "all_orders_resolved_by": 340,
+        "all_orders_resolved_by": 100,
         "max_collisions": 0,
-        "min_battery": 0.02
+        "min_battery": 0.05
       }
     },
     {
       "id": "rush-hour",
       "title": "Rush hour",
-      "description": "Eight orders in one minute, one of them urgent, and one asks for a SKU that is almost out of stock.",
+      "description": "Twelve orders in three waves, two of them urgent while every robot is busy, and one asks for a SKU that is almost out of stock.",
       "seed": 5,
-      "time_limit": 420,
+      "time_limit": 116,
       "start": {},
       "orders": [
         {
@@ -272,7 +473,7 @@
         },
         {
           "id": "O-502",
-          "at": 5,
+          "at": 0,
           "lines": [
             {
               "sku": "SKU-BLU",
@@ -284,7 +485,7 @@
         },
         {
           "id": "O-503",
-          "at": 10,
+          "at": 0,
           "lines": [
             {
               "sku": "SKU-YEL",
@@ -296,7 +497,7 @@
         },
         {
           "id": "O-504",
-          "at": 15,
+          "at": 0,
           "lines": [
             {
               "sku": "SKU-TEA",
@@ -312,7 +513,7 @@
         },
         {
           "id": "O-505",
-          "at": 25,
+          "at": 20,
           "lines": [
             {
               "sku": "SKU-ORA",
@@ -324,7 +525,7 @@
         },
         {
           "id": "O-506",
-          "at": 30,
+          "at": 20,
           "lines": [
             {
               "sku": "SKU-GRY",
@@ -336,7 +537,7 @@
         },
         {
           "id": "O-507",
-          "at": 45,
+          "at": 20,
           "lines": [
             {
               "sku": "SKU-PUR",
@@ -348,7 +549,7 @@
         },
         {
           "id": "O-508",
-          "at": 60,
+          "at": 20,
           "lines": [
             {
               "sku": "SKU-RED",
@@ -361,14 +562,62 @@
           ],
           "to": "pack-2",
           "priority": "normal"
+        },
+        {
+          "id": "O-509",
+          "at": 40,
+          "lines": [
+            {
+              "sku": "SKU-GRN",
+              "qty": 2
+            }
+          ],
+          "to": "pack-1",
+          "priority": "normal"
+        },
+        {
+          "id": "O-510",
+          "at": 40,
+          "lines": [
+            {
+              "sku": "SKU-BLU",
+              "qty": 1
+            }
+          ],
+          "to": "pack-1",
+          "priority": "normal"
+        },
+        {
+          "id": "O-511",
+          "at": 40,
+          "lines": [
+            {
+              "sku": "SKU-TEA",
+              "qty": 1
+            }
+          ],
+          "to": "pack-2",
+          "priority": "urgent"
+        },
+        {
+          "id": "O-512",
+          "at": 40,
+          "lines": [
+            {
+              "sku": "SKU-ORA",
+              "qty": 2
+            }
+          ],
+          "to": "pack-2",
+          "priority": "normal"
         }
       ],
       "events": [],
       "success": {
-        "all_orders_resolved_by": 400,
+        "all_orders_resolved_by": 116,
         "max_collisions": 0,
         "min_battery": 0.05,
-        "urgent_done_by": 120
+        "urgent_done_by": 80
       }
     }
   ]

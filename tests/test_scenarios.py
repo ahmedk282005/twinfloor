@@ -9,27 +9,39 @@ WAREHOUSE = json.loads((Path(__file__).parent.parent / "data" / "warehouse.json"
 SCENARIOS = load_scenarios()
 
 
-def test_all_sample_scenarios_pass_with_the_greedy_strategy():
+def test_greedy_baseline_on_all_sample_scenarios():
+    """The scenarios are tight on purpose: the built-in greedy strategy (no AI) lands at 60–75."""
     assert list(SCENARIOS) == ["morning-orders", "robot-breakdown", "blocked-aisle", "low-battery", "rush-hour"]
     for scenario in SCENARIOS.values():
         world, result = run_headless(WAREHOUSE, scenario)
-        assert result["passed"] and result["metrics"]["collisions"] == 0, scenario["id"]
-        assert result["metrics"]["resolved"] == 1.0 and 60 < result["score"] <= 100
+        assert result["metrics"]["collisions"] == 0, scenario["id"]
+        assert result["metrics"]["min_battery"] >= scenario["success"]["min_battery"], scenario["id"]
+        assert 60 <= result["score"] <= 75 and not result["passed"], (scenario["id"], result["score"])
+
+
+def test_scenarios_are_solvable_with_a_loose_time_limit():
+    for scenario in SCENARIOS.values():
+        loose = {**scenario, "time_limit": 400, "success": {**scenario["success"], "all_orders_resolved_by": 400}}
+        world, result = run_headless(WAREHOUSE, loose)
+        assert result["metrics"]["resolved"] == 1.0 and result["metrics"]["collisions"] == 0, scenario["id"]
 
 
 def test_robot_breakdown_reassigns_the_work():
-    world, result = run_headless(WAREHOUSE, SCENARIOS["robot-breakdown"])
-    failure = next(e for e in world.event_log if e["type"] == "robot_failure")
-    assert failure["robot"] == "bot-2" and failure["order"] is not None
+    loose = {**SCENARIOS["robot-breakdown"], "time_limit": 400}
+    world, result = run_headless(WAREHOUSE, loose)
+    failures = [e for e in world.event_log if e["type"] == "robot_failure"]
+    assert [e["robot"] for e in failures] == ["bot-2", "bot-3"] and failures[0]["order"] is not None
     assert world.robots["bot-2"].status == "broken"
-    assert world.orders[failure["order"]]["status"] == "done"      # another robot took it over
-    assert result == run_headless(WAREHOUSE, SCENARIOS["robot-breakdown"])[1]   # deterministic
+    assert world.orders[failures[0]["order"]]["status"] == "done"   # another robot took it over
+    assert result == run_headless(WAREHOUSE, loose)[1]             # deterministic
 
 
 def test_rush_hour_shortage():
-    world, result = run_headless(WAREHOUSE, SCENARIOS["rush-hour"])
+    scenario = {**SCENARIOS["rush-hour"], "time_limit": 400}
+    world, result = run_headless(WAREHOUSE, scenario)
     assert world.orders["O-507"]["status"] == "short" and world.orders["O-507"]["delivered"] == {"SKU-PUR": 4}
-    assert result["metrics"]["orders_short"] == 1 and result["checks"]["urgent_done_by"]
+    assert result["metrics"]["orders_short"] == 1 and result["metrics"]["resolved"] == 1.0
+    assert not result["checks"]["urgent_done_by"]                   # "next idle robot" is too slow for the urgent ones
 
 
 def test_doing_nothing_scores_low_and_fails():
@@ -41,7 +53,7 @@ def test_doing_nothing_scores_low_and_fails():
 
 
 def test_score_formula():
-    scenario = SCENARIOS["low-battery"]                             # time limit 360, battery limit 0.02
+    scenario = {**SCENARIOS["low-battery"], "time_limit": 360, "orders": SCENARIOS["low-battery"]["orders"][:3]}
     world = World(WAREHOUSE, scenario)
     for _ in range(900):
         world.tick()

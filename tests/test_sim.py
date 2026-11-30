@@ -229,5 +229,5 @@ def test_scenario_is_deterministic():
 
     first, second = play(), play()
     assert first == second
-    assert [e["robot"] for e in first[0] if e["type"] == "robot_failure"] == ["bot-2"]
+    assert [e["robot"] for e in first[0] if e["type"] == "robot_failure"] == ["bot-2", "bot-3"]
     assert first[0][0]["type"] == "order_created" and first[0][0]["t"] == 0
