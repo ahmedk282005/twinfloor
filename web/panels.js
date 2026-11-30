@@ -137,7 +137,8 @@ export function showResult(msg) {
     + `<details><summary>All metrics</summary><table>${head}<tbody>`
     + keys.filter((k) => !MAIN.includes(k)).map(row).join("") + `</tbody></table></details><p class="note">Latest run of each kind for this scenario`
     + COLS.map(([k, label]) => (pair[k]?.run != null ? ` · ${label.split(" (")[0].toLowerCase()}: run ${esc(pair[k].run)}` : "")).join("")
-    + `. Greedy = the closest idle robot takes the next order, no Claude calls.</p>`;
+    + `. Greedy = the closest idle robot takes the next order, no Claude calls.</p>`
+    + `<p class="note">Simulated time: the clock stops while Claude thinks.</p>`;
 }
 
 // Practice mode: real score per run (it can go down as well as up) and the playbook with the latest changes.

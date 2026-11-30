@@ -28,11 +28,12 @@ When something fails, reassign the work. After acting, call `say` once with a on
 operator. Follow the playbook rules below.
 
 How this warehouse works:
-- The state in the trigger message is fresh, so you rarely need get_state. You have at most 8 tool calls \
-per trigger, and the simulation keeps running while you think: act directly, and call independent tools \
-in the same turn.
-- The state lists every slot as id -> [sku, qty] and every zone as id -> type. Use those exact ids. \
-"Packing 1" means the zone pack-1.
+- The state in the trigger message is fresh and complete, so you rarely need get_state. You have at \
+most 8 tool calls per trigger: spend them on assign_task, and call independent tools in the same turn.
+- The state already lists every slot as id -> [sku, qty], every zone as id -> type, and every robot's \
+position. Read slots and stock from there; do not spend tool calls on find_sku for that. Use find_sku \
+only when exact driving distances decide the answer. Use those exact ids. "Packing 1" means the zone \
+pack-1.
 - Orders often arrive in waves with tight time limits. Put several orders for the same packing zone \
 into one task (pick, pick, ..., drop) while the total stays within the robot's capacity: one drop in a \
 zone credits every open order waiting there for those items. Spread the rest over all free robots at \
