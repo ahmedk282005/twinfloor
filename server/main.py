@@ -8,13 +8,12 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
 
 load_dotenv()
 
-from server import agent, scenarios  # noqa: E402  (after load_dotenv so the key is in the env)
+from server import agent, practice, scenarios  # noqa: E402  (after load_dotenv so the key is in the env)
 from server.sim import World  # noqa: E402
 from server.validate import validate_warehouse  # noqa: E402
 
@@ -54,6 +53,9 @@ class Hub:
         self.scenario: dict | None = None     # the scenario being run, None when free play
         self.strategy = "agent"               # "agent" (Claude) or "greedy" (built-in, no AI)
         self.run_counts: dict[str, int] = {}  # scenario id -> runs so far
+        self.practice: asyncio.Task | None = None   # the running practice loop, if any
+        self.describe = describe
+        self.user_speed = 1.0                 # the speed the operator chose (practice runs use their own)
 
     async def emit(self, msg: dict) -> None:
         """Send one message to every connected browser."""
@@ -72,9 +74,9 @@ class Hub:
         self.tasks.add(task)
         task.add_done_callback(self.tasks.discard)
 
-    async def run_agent(self, trigger: dict) -> None:
+    async def run_agent(self, trigger: dict, world: World | None = None) -> None:
         async with self.agent_lock:
-            world = self.world                # a reset during the call must not mix two worlds
+            world = world or self.world       # a reset during the call must not mix two worlds
             world.metrics["agent_calls"] += 1
             try:
                 await agent.handle_trigger(world, trigger, self.emit)
@@ -85,9 +87,9 @@ class Hub:
 
     def reset(self, scenario: dict | None = None, strategy: str = "agent") -> None:
         """New World from the warehouse file (plus a scenario). Keeps the speed."""
-        speed = self.world.speed
+        self.stop_practice()
         self.world = World(self.warehouse, scenario)
-        self.world.speed = speed
+        self.world.speed = self.user_speed
         self.scenario, self.strategy = scenario, strategy
         self.pending_events.clear()
 
@@ -98,13 +100,32 @@ class Hub:
             await self.log("sim", f"unknown scenario {msg.get('id')!r}; known: "
                            + ", ".join(scenarios.load_scenarios()))
         elif mode == "practice":
-            await self.log("sim", "practice mode: not built yet")
+            self.reset()
+            self.practice = asyncio.create_task(self.run_practice(scenario, msg.get("runs", 3)))
         else:
             strategy = "greedy" if msg.get("strategy") == "greedy" else "agent"
             self.reset(scenario, strategy)
             self.world.paused = False
             who = "built-in greedy strategy, no AI" if strategy == "greedy" else "agent"
             await self.log("sim", f"scenario started: {scenario['title']} ({who})", scenario=scenario["id"])
+
+    async def run_practice(self, scenario: dict, runs) -> None:
+        try:
+            await practice.run_practice(self, scenario, runs, needs_decision)
+        except asyncio.CancelledError:        # a reset or a new run took over; leave its World alone
+            await self.log("sim", "practice stopped")
+            raise
+        except Exception as exc:
+            log.exception("practice failed")
+            await self.log("sim", f"practice failed: {exc}")
+        self.practice = None
+        self.world.speed = self.user_speed    # back to the speed the operator had chosen
+        self.world.paused = True              # leave the last run on screen, frozen
+
+    def stop_practice(self) -> None:
+        if self.practice and not self.practice.done() and self.practice is not asyncio.current_task():
+            self.practice.cancel()
+        self.practice = None
 
     async def finish_scenario(self) -> None:
         scenario, self.scenario = self.scenario, None
@@ -124,6 +145,9 @@ async def sim_loop() -> None:
         await asyncio.sleep(1 / STATE_HZ)
         try:
             world = hub.world
+            if hub.practice:                  # the practice loop drives the World; only show it
+                await hub.emit({"type": "state", **world.snapshot()})
+                continue
             if not world.paused:
                 carry += world.speed * 10 / STATE_HZ
                 n, carry = int(carry), carry - int(carry)
@@ -185,6 +209,8 @@ async def handle_message(msg: dict) -> None:
             world.paused = False
         elif action == "speed":
             world.speed = min(max(float(msg.get("value", 1)), 0.1), 50.0)
+            if not hub.practice:
+                hub.user_speed = world.speed
         elif action == "reset":
             hub.reset()
         await hub.log("sim", f"control: {action}"
@@ -208,21 +234,6 @@ async def handle_message(msg: dict) -> None:
         await hub.start_scenario(msg)
     else:
         await hub.log("sim", f"unknown message type: {kind!r}")
-
-
-class DebugTask(BaseModel):
-    robot: str
-    steps: list[dict]
-    order: str | None = None
-
-
-@app.post("/debug/task")
-async def debug_task(body: DebugTask) -> dict:
-    """Temporary: assign a task without the agent (removed once the agent works)."""
-    try:
-        return {"task_id": hub.world.assign_task(body.robot, body.steps, body.order)}
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
 
 
 @app.websocket("/ws")
