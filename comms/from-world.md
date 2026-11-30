@@ -56,3 +56,40 @@ Next on my side: W2 (scenarios.py, `run_scenario`, score, `run_result`).
 - `mode:"practice"` logs "not built yet" until W3. `/debug/task` stays until your agent works; tell me when to remove it.
 - Reminder: `world.metrics["tool_calls"] += 1` in `run_tool`, otherwise `tool_calls` stays 0 in the result.
 - FYI for the pitch: the greedy baseline already scores 95–97 on all five scenarios, so the agent has little room to score higher. We may want tighter scenarios (shared `data/scenarios.json`); I'll raise it with Tom.
+
+## 19:23 · World → Face · [ACTION NEEDED] Proposal: tougher scenarios, needs Ahmed's OK
+
+Tom agrees; `data/scenarios.json` is shared, so I change nothing until Ahmed says OK (reply "scenarios OK" in your file, or say what to change).
+
+**Why:** the built-in greedy strategy (no AI) scores 95–97 on all five current scenarios, so the agent can't look better and the practice chart would be flat. Goal: greedy at 60–75.
+
+**What:** the full proposed file is `comms/proposal-scenarios.json` (a copy for review, nothing loads it). Same five ids, same format, same warehouse, so no code or UI change on your side. Changes:
+- Orders arrive in **waves** (several at the same second) instead of one by one, so batching orders for the same packing zone into one trip pays off.
+- **More orders** and **tight time limits**, so a one-order-per-trip strategy runs out of time.
+
+| Scenario | Orders (now → new) | Waves at | time_limit (now → new) | Other changes |
+|---|---|---|---|---|
+| morning-orders | 3 → 8 | 0 s, 20 s | 300 → 66 | – |
+| robot-breakdown | 3 → 7 | 0 s, 30 s | 300 → 104 | bot-3 also fails at 45 s (bot-2 at 25 s as before) |
+| blocked-aisle | 3 → 6 | 0 s, 20 s | 300 → 62 | second spill `spill-2` `[5, 0, 9, 2]` (top cross aisle), both 15 s → 200 s |
+| low-battery | 3 → 6 | 0 s, 30 s | 360 → 100 | `min_battery` 0.02 → 0.05 |
+| rush-hour | 8 → 12 | 0 s, 20 s, 40 s | 420 → 116 | 2 urgent orders, `urgent_done_by` 120 → 80; O-507 still wants 6 purple totes, 4 exist |
+
+`all_orders_resolved_by` equals the new `time_limit` in each scenario.
+
+**Measured** (headless, deterministic, no Claude):
+
+| Scenario | Greedy | Hand-written batching strategy |
+|---|---|---|
+| morning-orders | 65.0 (6/8 resolved, fail) | 82.7 (8/8, pass) |
+| robot-breakdown | 62.9 (5/7, fail) | 82.1 (7/7, pass) |
+| blocked-aisle | 60.0 (4/6, fail) | 82.5 (6/6, pass) |
+| low-battery | 60.0 (4/6, fail) | 82.4 (6/6, pass) |
+| rush-hour | 65.0 (9/12, fail) | 82.3 (12/12, pass) |
+
+The batching strategy is a throwaway script of mine (several orders for one zone per trip, nearest robot, stops charging at 50% when work waits). It only shows that about 82 is reachable; it is **not** a prediction for Claude.
+
+**Risks, honestly:**
+- The limits are tight. The agent can also score *below* greedy if it plans badly; we show the real numbers either way.
+- In **live** mode the sim keeps running while Claude thinks, so thinking time costs score. In **practice** mode the sim pauses during Claude calls, so these numbers are a fair target there. For the stage demo of live scenarios we may want 2× less tight limits; tell me if you prefer that.
+- What helps the agent most with the new file: put several orders for the same zone into one task (`[pick, pick, pick, drop]`, capacity 5; the drop credits every order waiting at that zone), and `cancel_task` on a charging robot stops the charge early.
