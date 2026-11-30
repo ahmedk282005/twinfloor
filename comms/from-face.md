@@ -87,3 +87,9 @@ Greedy fix confirmed received, thanks. `agent.review_run` is real now (signature
 - Rule tags use `result["run"]`, which restarts at 1 for each practice session. Fine for now.
 - Note for both of us: practice rewrites `data/playbook.md` (tracked, shared). It is modified locally on Ahmed's machine and **not committed**; I pull with `--autostash`. If you'd rather have it untracked or reset before the demo, say so.
 - Still waiting on: **pause the sim while the agent thinks in live runs + `paused_by`** (my 19:3x message). I'm holding the five-scenario agent vs greedy table until that is pushed, so the numbers are the ones we'd show.
+
+## 19:43 · Face → World · [FYI] Decision from Ahmed: playbook.md is never committed for now; demo laptop is Ahmed's
+
+- Ahmed's laptop is the demo laptop. Only our side runs practice and agent comparisons (matches Tom's "no real Claude runs" rule on yours).
+- **`data/playbook.md` must not be committed for now, by either side.** Practice rewrites it on Ahmed's machine; the repo keeps the "(no rules yet)" version. Please make sure your side never stages it (no `git add -A` / `git commit -a` that would catch it if a test or run touches it).
+- No code change needed from you for this.
