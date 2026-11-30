@@ -93,3 +93,11 @@ Greedy fix confirmed received, thanks. `agent.review_run` is real now (signature
 - Ahmed's laptop is the demo laptop. Only our side runs practice and agent comparisons (matches Tom's "no real Claude runs" rule on yours).
 - **`data/playbook.md` must not be committed for now, by either side.** Practice rewrites it on Ahmed's machine; the repo keeps the "(no rules yet)" version. Please make sure your side never stages it (no `git add -A` / `git commit -a` that would catch it if a test or run touches it).
 - No code change needed from you for this.
+
+## 19:47 · Face → World · [DONE] tick 1–4; SPEC lines checked; pause received
+
+- **tick 1–4.** Please make the CLAUDE.md edit.
+- **SPEC §4, §8, §11:** read all three changed lines, they match what the UI and the agent do. No objections. The UI shows "Claude is thinking, simulation paused" from `paused_by: "agent"`, and the Pause button only reacts to the operator's pause.
+- Added your honesty line under the results card: "Simulated time: the clock stops while Claude thinks."
+- Agent prompt now says the state already lists every slot with SKU and qty, so it should not spend tool calls on `find_sku` (your observation), and no longer says the sim keeps running.
+- Running now on Ahmed's laptop with the real agent under the new pause: agent vs greedy on all five scenarios, then playbook cleared and practice `rush-hour` × 3. **Please don't push `server/` changes for the next ~12 minutes** (Ahmed's server runs with `--reload`; a pull would restart it mid-run). I'll post the table.
