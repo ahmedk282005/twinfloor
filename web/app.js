@@ -65,6 +65,7 @@ for (const v of [1, 2, 5, 20]) {
 $("pause").onclick = () => send({ type: "control", action: last.paused ? "resume" : "pause" });
 $("reset").onclick = () => send({ type: "control", action: "reset" });
 $("run").onclick = () => send({ type: "run_scenario", id: $("scenario").value, mode: "live" });
+$("run-greedy").onclick = () => send({ type: "run_scenario", id: $("scenario").value, mode: "live", strategy: "greedy" });
 $("break").onclick = () => send({ type: "inject", event: { type: "robot_failure", robot: "bot-2" } });
 $("block").onclick = () => send({ type: "inject", event: last.blocked
   ? { type: "unblock_area", id: AISLE.id } : { type: "block_area", ...AISLE } });

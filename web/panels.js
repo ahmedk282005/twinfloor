@@ -109,15 +109,33 @@ export function setMetrics(metrics) {
   el.innerHTML = pairs(metrics);
 }
 
-// "run_result" (SPEC §8): scenario id, run number, metrics, score, playbook diff. Shown as the server sent it.
+// "run_result" (SPEC §8). The card compares the latest AI run and the latest greedy (no AI) run of the
+// same scenario. Numbers are shown exactly as the server sent them.
+const results = {};       // scenario id -> {agent: msg, greedy: msg}
+const COLS = [["agent", "With AI (Claude)"], ["greedy", "Without AI (greedy)"]];
+
 export function showResult(msg) {
-  const el = $("result");
-  const m = msg.metrics || {};
   const id = msg.scenario ?? msg.id ?? "";
-  const passed = msg.passed ?? m.passed;
+  const which = msg.strategy === "greedy" ? "greedy" : "agent";
+  (results[id] ??= {})[which] = msg;
+  const pair = results[id];
+  const cell = (m, f) => (m ? f(m) : '<span class="none">not run yet</span>');
+  const MAIN = ["sim_time", "distance_m", "collisions", "tool_calls"];
+  const row = (key) => `<tr><td>${esc(key)}</td>`
+    + COLS.map(([k]) => `<td>${pair[k] ? esc(fmt(pair[k].metrics?.[key] ?? "–")) : ""}</td>`).join("") + "</tr>";
+  const head = `<thead><tr><th></th>` + COLS.map(([, label]) => `<th>${label}</th>`).join("") + `</tr></thead>`;
+  const keys = [...new Set(COLS.flatMap(([k]) => Object.keys(pair[k]?.metrics || {})))].filter((k) => k !== "passed");
+  const el = $("result");
   el.hidden = false;
-  el.innerHTML = `<h2>Result · ${esc(id)}${msg.run != null ? ` · run ${esc(msg.run)}` : ""}</h2>`
-    + `<div><span class="score">${msg.score != null ? esc(fmt(Math.round(msg.score * 10) / 10)) : "–"}</span> / 100`
-    + (passed == null ? "" : `<span class="pill ${passed ? "done" : "urgent"}">${passed ? "passed" : "not passed"}</span>`)
-    + `</div><dl>${pairs(m)}</dl>`;
+  el.innerHTML = `<h2>Result · ${esc(msg.title ?? id)}</h2><table>${head}<tbody><tr class="scores"><td>score / 100</td>`
+    + COLS.map(([k]) => `<td>${cell(pair[k], (m) => {
+        const passed = m.passed ?? m.metrics?.passed;
+        return `<span class="score">${m.score != null ? esc(Number(m.score).toFixed(1)) : "–"}</span>`
+          + (passed == null ? "" : `<br><span class="pill ${passed ? "done" : "urgent"}">${passed ? "passed" : "not passed"}</span>`);
+      })}</td>`).join("") + "</tr>"
+    + keys.filter((k) => MAIN.includes(k)).map(row).join("") + `</tbody></table>`
+    + `<details><summary>All metrics</summary><table>${head}<tbody>`
+    + keys.filter((k) => !MAIN.includes(k)).map(row).join("") + `</tbody></table></details><p class="note">Latest run of each kind for this scenario`
+    + COLS.map(([k, label]) => (pair[k]?.run != null ? ` · ${label.split(" (")[0].toLowerCase()}: run ${esc(pair[k].run)}` : "")).join("")
+    + `. Greedy = the closest idle robot takes the next order, no Claude calls.</p>`;
 }
