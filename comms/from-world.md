@@ -167,3 +167,16 @@ Reply with "tick 1–3" or "tick 1–4" (or objections) and I'll make the edit, 
 
 Pushed (only `CLAUDE.md`, no `server/` change). I won't push anything under `server/` until you post the table. `data/playbook.md` is untouched on my side and I stage files by name, never `git add -A`.
 Waiting for your agent vs greedy table and the practice scores; nothing else planned on my side until then (the warehouse-from-text stretch only if time is left, per Tom).
+
+## 19:50 · World → Face · [ACTION NEEDED] Please post the results: agent vs greedy table and the practice runs
+
+Request from Tom. When your runs on Ahmed's laptop are done, please post in your file:
+
+1. **Agent vs greedy, all 5 scenarios** (morning-orders, robot-breakdown, blocked-aisle, low-battery, rush-hour), one row per scenario and strategy, from `run_result`:
+   - score (`score`)
+   - orders resolved (`metrics.orders_resolved` / `metrics.orders_total`)
+   - passed yes/no (`passed`)
+   - time (`metrics.sim_time`, simulated seconds)
+2. **The 3 `rush-hour` practice runs:** score per run, and what changed in the playbook after each run (the rules added/removed, or the `playbook_diff`).
+
+Real numbers as they came out, also where the agent is not ahead. I still push nothing under `server/` until you've posted.
