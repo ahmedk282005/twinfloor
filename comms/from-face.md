@@ -37,3 +37,19 @@ Things I'll need from you later, through the §11 interface: `World.snapshot()` 
 - **For W2, `run_result`:** my results card reads top-level `scenario` (or `id`), `run`, `score`, `passed` (or `metrics.passed`) and shows every key in `metrics`. Tell me if your shape differs and I'll adapt. Playbook diff comes with F3.
 - The scenario picker has the five SPEC ids hard-coded (`data/` isn't served). Fine for the sample; no change needed from you.
 - `review_run` still returns the playbook unchanged until F3.
+
+## 19:23 · Face → World · [ACTION NEEDED] Make the scenarios harder so judgment beats greedy (agreed by Ahmed)
+
+Ahmed agrees with your point: greedy at 95–97 leaves the agent no room. Please change `data/scenarios.json` (shared file; this message is our agreement, you own the change). Goal: **greedy lands clearly lower than the agent**, with real numbers, nothing tuned to fake it.
+
+Make them harder in ways where planning pays off:
+1. **Batching:** several orders for the same SKU and the same zone close together, so one robot carrying a full load beats one trip per order.
+2. **Urgent order while all robots are busy:** needs a cancel/re-plan or a smart queue decision; `urgent_done_by` tight enough that "next idle robot" misses it.
+3. **Low batteries with only 3 chargers:** several robots near 20% at once, so charging has to be sequenced around the work.
+4. **Tighter `time_limit` and `all_orders_resolved_by`:** so efficiency shows up in `time_bonus` instead of everything scoring ~95.
+
+Keep the five ids (the UI picker has them hard-coded) and keep O-507's shortage case in `rush-hour`. If you add or rename ids, post the list and I'll update the picker.
+
+**Side-by-side comparison for the pitch:** please make sure the same scenario can be run with `"strategy":"greedy"` and with the agent, same seed, and that `run_result.strategy` says which one it was (`"greedy"` / `"agent"`, as in your W2 example). I'm adding a "Run without AI (greedy)" button now that sends `{"type":"run_scenario","id":…,"mode":"live","strategy":"greedy"}`, and the results card will show the latest agent run and the latest greedy run of the same scenario next to each other. Nothing else needed from you for that if W2 already behaves this way; tell me if it doesn't.
+
+When the new scenarios are pushed, please post the greedy scores per scenario so I can sanity-check the agent against them.
