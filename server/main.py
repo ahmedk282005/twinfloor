@@ -14,7 +14,7 @@ from pydantic import BaseModel
 
 load_dotenv()
 
-from server import agent  # noqa: E402  (after load_dotenv so the key is in the env)
+from server import agent, scenarios  # noqa: E402  (after load_dotenv so the key is in the env)
 from server.sim import World  # noqa: E402
 from server.validate import validate_warehouse  # noqa: E402
 
@@ -51,6 +51,9 @@ class Hub:
         self.agent_lock = asyncio.Lock()      # one Claude call at a time
         self.pending_events: list[dict] = []  # sim events waiting for the agent
         self.tasks: set[asyncio.Task] = set()
+        self.scenario: dict | None = None     # the scenario being run, None when free play
+        self.strategy = "agent"               # "agent" (Claude) or "greedy" (built-in, no AI)
+        self.run_counts: dict[str, int] = {}  # scenario id -> runs so far
 
     async def emit(self, msg: dict) -> None:
         """Send one message to every connected browser."""
@@ -71,19 +74,45 @@ class Hub:
 
     async def run_agent(self, trigger: dict) -> None:
         async with self.agent_lock:
-            self.world.metrics["agent_calls"] += 1
+            world = self.world                # a reset during the call must not mix two worlds
+            world.metrics["agent_calls"] += 1
             try:
-                await agent.handle_trigger(self.world, trigger, self.emit)
+                await agent.handle_trigger(world, trigger, self.emit)
             except Exception as exc:  # errors must be visible in the UI
                 log.exception("agent failed")
                 await self.log("agent", f"agent error: {exc}")
                 await self.emit({"type": "agent_status", "thinking": False})
 
-    def reset(self) -> None:
+    def reset(self, scenario: dict | None = None, strategy: str = "agent") -> None:
+        """New World from the warehouse file (plus a scenario). Keeps the speed."""
         speed = self.world.speed
-        self.world = World(self.warehouse)
+        self.world = World(self.warehouse, scenario)
         self.world.speed = speed
+        self.scenario, self.strategy = scenario, strategy
         self.pending_events.clear()
+
+    async def start_scenario(self, msg: dict) -> None:
+        scenario = scenarios.load_scenarios().get(msg.get("id"))
+        mode = msg.get("mode", "live")
+        if scenario is None:
+            await self.log("sim", f"unknown scenario {msg.get('id')!r}; known: "
+                           + ", ".join(scenarios.load_scenarios()))
+        elif mode == "practice":
+            await self.log("sim", "practice mode: not built yet")
+        else:
+            strategy = "greedy" if msg.get("strategy") == "greedy" else "agent"
+            self.reset(scenario, strategy)
+            self.world.paused = False
+            who = "built-in greedy strategy, no AI" if strategy == "greedy" else "agent"
+            await self.log("sim", f"scenario started: {scenario['title']} ({who})", scenario=scenario["id"])
+
+    async def finish_scenario(self) -> None:
+        scenario, self.scenario = self.scenario, None
+        run = self.run_counts[scenario["id"]] = self.run_counts.get(scenario["id"], 0) + 1
+        result = scenarios.run_result(self.world, scenario, run=run, strategy=self.strategy)
+        await self.emit(result)
+        await self.log("sim", f"scenario finished: {scenario['title']}, score {result['score']}, "
+                       + ("passed" if result["passed"] else "not passed"))
 
 
 hub: Hub
@@ -100,11 +129,19 @@ async def sim_loop() -> None:
                 n, carry = int(carry), carry - int(carry)
                 for _ in range(n):
                     world.tick()
+                    if hub.scenario and scenarios.finished(world, hub.scenario):
+                        break                 # stop exactly at the end of the run
             await hub.emit({"type": "state", **world.snapshot()})
 
             events = world.pop_events()
             for event in events:
                 await hub.log("sim", describe(event), event=event)
+            if hub.scenario and scenarios.finished(world, hub.scenario):
+                await hub.finish_scenario()
+            if hub.strategy == "greedy":      # no Claude calls in this mode
+                if hub.scenario and not world.paused:
+                    scenarios.greedy_step(world, events)
+                continue
             hub.pending_events.extend(events)
             if (not hub.agent_lock.locked()
                     and any(needs_decision(world, e) for e in hub.pending_events)):
@@ -147,7 +184,7 @@ async def handle_message(msg: dict) -> None:
         elif action == "resume":
             world.paused = False
         elif action == "speed":
-            world.speed = float(msg.get("value", 1))
+            world.speed = min(max(float(msg.get("value", 1)), 0.1), 50.0)
         elif action == "reset":
             hub.reset()
         await hub.log("sim", f"control: {action}"
@@ -168,7 +205,7 @@ async def handle_message(msg: dict) -> None:
             await hub.emit({"type": "scene", "scene": scene})
             await hub.log("sim", f"loaded warehouse: {scene.get('name', 'unnamed')}")
     elif kind == "run_scenario":
-        await hub.log("sim", "run_scenario: not built yet")
+        await hub.start_scenario(msg)
     else:
         await hub.log("sim", f"unknown message type: {kind!r}")
 

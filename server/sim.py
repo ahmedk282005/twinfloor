@@ -519,7 +519,7 @@ class World:
         resolved = sum(o["status"] in ("done", "short") for o in self.orders.values())
         m["orders_total"], m["orders_resolved"] = total, resolved
         m["resolved"] = round(resolved / total, 3) if total else 0.0
-        waiting_for_more = resolved < total or bool(self._schedule)
+        waiting_for_more = resolved < total or any(e["type"] == "order" for _, _, e in self._schedule)
         m["sim_time"] = round(self.t if waiting_for_more else self._last_resolved_t, 1)
         m["distance_m"] = round(m["distance_m"], 2)
         m["idle_share"] = round(self._idle_ticks / self._robot_ticks, 3) if self._robot_ticks else 0.0
