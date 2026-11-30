@@ -1,7 +1,7 @@
 """Practice loop + playbook update (SPEC §7, §11).
 
 One scenario runs N times at high speed. The World pauses while Claude thinks, so the score
-doesn't depend on network speed. After each run Claude reviews it (agent.review_run) and the
+doesn't depend on network speed (live runs do the same, see Hub.run_agent in main.py). After each run Claude reviews it (agent.review_run) and the
 returned text becomes the new data/playbook.md. What improves is the fleet manager's written
 strategy, not the robots' driving; scores are reported as they are.
 """
@@ -43,7 +43,7 @@ async def run_once(hub, scenario: dict, needs_decision) -> World:
     pending: list[dict] = []
     carry = 0.0
     while not scenarios.finished(world, scenario):
-        if world.paused:                                  # the operator pressed pause
+        if hub.held(world):                               # the operator pressed pause
             await asyncio.sleep(1 / BROADCASTS_PER_SECOND)
             continue
         carry += world.speed * 10 / BROADCASTS_PER_SECOND
@@ -56,11 +56,9 @@ async def run_once(hub, scenario: dict, needs_decision) -> World:
             pending.extend(events)
             if any(needs_decision(world, e) for e in pending):
                 trigger, pending = {"kind": "events", "events": pending}, []
-                world.paused = True                       # the clock stands still while Claude thinks
-                try:
-                    await hub.run_agent(trigger, world)
-                finally:
-                    world.paused = False
+                await hub.run_agent(trigger, world)       # no ticks meanwhile: the clock stands still
+            if world.paused:                              # the operator pressed pause during the batch
+                break
             if scenarios.finished(world, scenario):
                 break
         await asyncio.sleep(1 / BROADCASTS_PER_SECOND)    # the sim loop broadcasts the state meanwhile

@@ -107,7 +107,7 @@ Claude is the **slow loop**: a shift manager, not a joystick. It never moves rob
 
 Claude may call tools up to **8 times** per trigger. Then the loop stops. Several sim events that arrive while Claude is busy are batched into the next call. Every call is logged: trigger, Claude's text, the tool calls and their results.
 
-**Live mode vs practice mode:** in live mode the simulation keeps running while Claude thinks. In practice mode it **pauses** while Claude thinks, so a run's score doesn't depend on network speed.
+**The simulation pauses while Claude thinks**, in live mode and in practice mode, so a run's score doesn't depend on network speed. The `state` message shows this as `paused_by: "agent"` (§8). A pause by the operator is separate and survives agent calls.
 
 Model name comes from the environment: `AGENT_MODEL` (default `claude-fable-5-2`).
 
@@ -165,7 +165,7 @@ Every message is one flat JSON object: a `type` field plus the payload fields fr
 | type | Payload | When |
 |---|---|---|
 | `scene` | the full warehouse file | on connect, and after loading a new warehouse |
-| `state` | `t`, `speed`, `paused`, `robots[]` (id, x, z, heading, status, battery, carrying), `slots{id: qty}`, `orders[]`, `blocked[]` | 10× per real second |
+| `state` | `t`, `speed`, `paused`, `paused_by` (`"operator"`, `"agent"` while Claude thinks, or `null`), `robots[]` (id, x, z, heading, status, battery, carrying), `slots{id: qty}`, `orders[]`, `blocked[]` | 10× per real second |
 | `log` | `source` (`agent`, `sim`, `operator`), `text`, optional `tool`, `args`, `result` | whenever something happens |
 | `agent_status` | `thinking: true/false` | around every Claude call |
 | `run_result` | scenario id, run number, metrics, score, playbook diff | at the end of each run |
@@ -240,6 +240,6 @@ async def review_run(result: dict, event_log: list[dict], playbook: str) -> str
 - Every real tick slot: run `world.tick()` as often as `speed` requires (none while `paused`), then broadcast `world.snapshot()` as a `state` message 10× per real second.
 - On a `command` message from the browser: `await agent.handle_trigger(world, {"kind": "command", "text": ...}, emit)`.
 - After ticks: `world.pop_events()`. If any event needs a decision (§5) and the agent isn't busy, call `handle_trigger` with `{"kind": "events", ...}`; otherwise keep them for the next call.
-- Practice mode (`practice.py`): set `world.paused = True` while `handle_trigger` runs; after each run call `agent.review_run(...)` and write the returned text to `data/playbook.md`.
+- While `handle_trigger` runs, the sim does not tick (live and practice mode). Practice mode (`practice.py`): after each run call `agent.review_run(...)` and write the returned text to `data/playbook.md`.
 
 **Rule:** if a role needs a different signature, change it here first, push, and tell the partner.

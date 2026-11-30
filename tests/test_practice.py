@@ -12,7 +12,7 @@ def test_practice_runs_update_the_playbook(tmp_path, monkeypatch):
     calls = {"paused": [], "reviews": []}
 
     async def fake_handle_trigger(world, trigger, emit):
-        calls["paused"].append(world.paused)
+        calls["paused"].append(main.hub.held(world) and main.hub.state_message()["paused_by"] == "agent")
         assert trigger["kind"] == "events" and trigger["events"]
         scenarios.greedy_step(world, trigger["events"])
 
@@ -82,3 +82,47 @@ def test_a_waiting_agent_call_never_lands_in_the_next_run(monkeypatch):
     hub, old = asyncio.run(scenario())
     assert seen == [(hub.world, "command")]                  # the stale events were dropped
     assert old.metrics["agent_calls"] == 0 and hub.world.metrics["agent_calls"] == 1
+
+
+def test_live_sim_stands_still_while_the_agent_thinks(monkeypatch):
+    """Live runs: no ticks during a Claude call; `paused_by` tells the UI why; operator pause survives."""
+    import time
+
+    thinking = {"calls": 0}
+
+    async def slow_handle_trigger(world, trigger, emit):
+        import asyncio
+        thinking["calls"] += 1
+        thinking["t_before"] = world.t
+        await asyncio.sleep(0.5)
+        thinking["t_after"] = world.t
+        if thinking["calls"] == 2:
+            raise RuntimeError("agent exploded")             # the sim must still resume
+
+    monkeypatch.setattr(agent, "handle_trigger", slow_handle_trigger)
+
+    def states(ws, seconds):
+        seen, end = [], time.time() + seconds
+        while time.time() < end:
+            msg = ws.receive_json()
+            if msg["type"] == "state":
+                seen.append(msg)
+        return seen
+
+    with TestClient(main.app) as client, client.websocket_connect("/ws") as ws:
+        assert ws.receive_json()["type"] == "scene"
+        ws.send_text(json.dumps({"type": "run_scenario", "id": "morning-orders", "mode": "live"}))
+        first = states(ws, 1.2)                              # wave 1 at t=0 triggers the agent at once
+        assert any(s["paused_by"] == "agent" and s["paused"] for s in first)
+        assert thinking["t_before"] == thinking["t_after"]   # the clock did not move during the call
+        assert first[-1]["paused_by"] is None and not first[-1]["paused"] and first[-1]["t"] > thinking["t_after"]
+
+        ws.send_text(json.dumps({"type": "command", "text": "status?"}))     # second call, raises
+        ws.send_text(json.dumps({"type": "control", "action": "pause"}))     # operator pauses meanwhile
+        later = states(ws, 1.2)
+        assert thinking["calls"] >= 2
+        assert later[-1]["paused"] and later[-1]["paused_by"] == "operator"  # agent finishing did not resume
+        assert later[-1]["t"] == later[-2]["t"]
+        ws.send_text(json.dumps({"type": "control", "action": "resume"}))
+        resumed = states(ws, 0.6)
+        assert resumed[-1]["paused_by"] is None and resumed[-1]["t"] > later[-1]["t"]

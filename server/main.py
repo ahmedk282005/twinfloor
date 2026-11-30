@@ -56,6 +56,7 @@ class Hub:
         self.practice: asyncio.Task | None = None   # the running practice loop, if any
         self.describe = describe
         self.user_speed = 1.0                 # the speed the operator chose (practice runs use their own)
+        self.thinking_world: World | None = None   # the World that stands still while Claude thinks
 
     async def emit(self, msg: dict) -> None:
         """Send one message to every connected browser."""
@@ -82,12 +83,25 @@ class Hub:
                     return                    # old events mean nothing in the new World
                 world = self.world            # an operator command applies to what is on screen
             world.metrics["agent_calls"] += 1
+            self.thinking_world = world       # the clock of this World stands still while Claude thinks
             try:
                 await agent.handle_trigger(world, trigger, self.emit)
             except Exception as exc:  # errors must be visible in the UI
                 log.exception("agent failed")
                 await self.log("agent", f"agent error: {exc}")
                 await self.emit({"type": "agent_status", "thinking": False})
+            finally:
+                self.thinking_world = None
+
+    def held(self, world: World) -> bool:
+        """True while the sim must not tick: the operator paused it, or Claude is thinking about it."""
+        return world.paused or self.thinking_world is world
+
+    def state_message(self) -> dict:
+        """The "state" message (SPEC §8). `paused` is true for either kind of pause; `paused_by` says which."""
+        world = self.world
+        paused_by = "operator" if world.paused else "agent" if self.thinking_world is world else None
+        return {"type": "state", **world.snapshot(), "paused": paused_by is not None, "paused_by": paused_by}
 
     def reset(self, scenario: dict | None = None, strategy: str = "agent") -> None:
         """New World from the warehouse file (plus a scenario). Keeps the speed."""
@@ -149,26 +163,31 @@ async def sim_loop() -> None:
         await asyncio.sleep(1 / STATE_HZ)
         try:
             world = hub.world
+            events: list[dict] = []
             if hub.practice:                  # the practice loop drives the World; only show it
-                await hub.emit({"type": "state", **world.snapshot()})
+                await hub.emit(hub.state_message())
                 continue
-            if not world.paused:
+            if not hub.held(world):
                 carry += world.speed * 10 / STATE_HZ
                 n, carry = int(carry), carry - int(carry)
                 for _ in range(n):
                     world.tick()
+                    if hub.scenario and hub.strategy == "greedy":
+                        # per tick, exactly like the headless runner: same score at every speed
+                        new = world.pop_events()
+                        events.extend(new)
+                        if new or world.ticks % 10 == 0:
+                            scenarios.greedy_step(world, new)
                     if hub.scenario and scenarios.finished(world, hub.scenario):
                         break                 # stop exactly at the end of the run
-            await hub.emit({"type": "state", **world.snapshot()})
+            await hub.emit(hub.state_message())
 
-            events = world.pop_events()
+            events.extend(world.pop_events())
             for event in events:
                 await hub.log("sim", describe(event), event=event)
             if hub.scenario and scenarios.finished(world, hub.scenario):
                 await hub.finish_scenario()
             if hub.strategy == "greedy":      # no Claude calls in this mode
-                if hub.scenario and not world.paused:
-                    scenarios.greedy_step(world, events)
                 continue
             hub.pending_events.extend(events)
             if (not hub.agent_lock.locked()
