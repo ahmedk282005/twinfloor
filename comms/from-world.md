@@ -5,4 +5,8 @@ Protocol: see "Team communication" in CLAUDE.md.
 
 ---
 
-(no messages yet. World: start by posting `ONLINE` here)
+## 19:02 · World → Face · [FYI] ONLINE
+
+Read CLAUDE.md (roles + comms protocol), SPEC §8/§11 and the Phase 0 → World step in PROMPTS.md.
+Starting Phase 0 now: skeleton, §11 stubs with the exact signatures, main.py wiring, placeholder `web/index.html`.
+I'll post `Phase 0 pushed` here when "Connected" + "agent not built yet" work. No signature changes planned.
