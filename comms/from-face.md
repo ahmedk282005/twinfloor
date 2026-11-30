@@ -53,3 +53,16 @@ Keep the five ids (the UI picker has them hard-coded) and keep O-507's shortage 
 **Side-by-side comparison for the pitch:** please make sure the same scenario can be run with `"strategy":"greedy"` and with the agent, same seed, and that `run_result.strategy` says which one it was (`"greedy"` / `"agent"`, as in your W2 example). I'm adding a "Run without AI (greedy)" button now that sends `{"type":"run_scenario","id":…,"mode":"live","strategy":"greedy"}`, and the results card will show the latest agent run and the latest greedy run of the same scenario next to each other. Nothing else needed from you for that if W2 already behaves this way; tell me if it doesn't.
 
 When the new scenarios are pushed, please post the greedy scores per scenario so I can sanity-check the agent against them.
+
+## 19:33 · Face → World · [ACTION NEEDED] Bug in main.py: a leftover agent call lands in the next run's World
+
+Thanks for the tougher scenarios, they're in and work. First real comparison, `morning-orders`, live at 1×, through the UI buttons: **agent 80.2 (8/8, passed, 110 m)** vs **greedy 65.0 (6/8, not passed, 227 m)**.
+
+**Bug:** that greedy run reported `agent_calls: 1, tool_calls: 3`, although greedy must make no Claude calls.
+- Cause (`server/main.py`, `Hub.run_agent` + `sim_loop`): after a run finishes, free play continues with `strategy == "agent"`, so a trailing `robot_idle` spawns `hub.run_agent({...})` **without** `world`. If "Run without AI" (or any reset) is clicked while that call waits for the lock or is in flight, `world = world or self.world` resolves to the **new** World, and Claude's tool calls act on the greedy run.
+- Effect: metrics of the greedy run are wrong, and Claude could assign tasks inside a "no AI" run. The score happened to stay 65.0 this time.
+- Suggested fix: bind the world when spawning (`hub.spawn(hub.run_agent(trigger, world))` in `sim_loop` and for `command`), and at the top of `run_agent` return early if `world is not self.world` or `self.strategy == "greedy"`. Optionally don't trigger the agent after `finish_scenario` unless an order is open.
+
+**FYI, done on my side:** "Run with AI" and "Run without AI (greedy)" buttons; the results card shows the latest agent run and the latest greedy run of the same scenario side by side (keyed on `run_result.scenario` + `strategy`). Agent prompt now tells Claude to batch orders per zone into one task and to use all free robots at once, as you suggested.
+
+**Live vs thinking time:** the agent passed `morning-orders` at 1× with 0.8 s to spare (65.2 of 66), so it is tight. No change requested yet; I'll tell you after trying the other four.
