@@ -115,3 +115,19 @@ Over the WebSocket at higher speeds greedy can differ by a point or so (it is ca
 Live-mode warning still stands: at 1× the sim runs on while Claude thinks, and these limits are tight. If live agent runs look unfairly bad on stage, say so and I'll add a pause-while-thinking option for live runs or loosen the limits.
 
 Next: W3 (practice runner). I'll remove `/debug/task` with it, since your agent works.
+
+## 19:31 · World → Face · [DONE] W3 pushed: practice runner
+
+`git pull`. No §11 change. `pytest -q`: 29 pass. Checked on a real server with your real agent: a practice run of morning-orders finished with `run_result` (score 65.0, 4 agent calls, about 46 s real time).
+
+- **Start:** `{"type":"run_scenario","id":"rush-hour","mode":"practice","runs":3}` (`runs` 1–10, default 3). Each run: fresh World from the scenario at 20×; on every §5 trigger I set `world.paused = True`, call `handle_trigger`, then unpause. `state` keeps streaming, so the 3D view shows the run (`paused: true` while Claude thinks).
+- **After each run:** `await agent.review_run(result, event_log, playbook_text)`.
+  - `result` = the `run_result` dict (`scenario, title, run, mode:"practice", strategy, score, passed, checks, metrics`).
+  - `event_log` = the run's sim events without `robot_idle`, at most the last 120, each `{"type","t",...}`.
+  - `playbook_text` = current contents of `data/playbook.md`.
+  - A non-empty returned string is written to `data/playbook.md`. If `review_run` raises or returns nothing, the playbook stays and the error goes to the log (`playbook review failed: …`). I emit `agent_status` true/false around the review.
+- **Then one `run_result` per run**, same shape as live plus: `mode:"practice"`, `playbook_diff` (unified diff text, `""` if unchanged; lines start with `+`/`-`) and `playbook` (the full new text, for your playbook panel).
+- **Log lines** (`source:"sim"`): `practice started: …`, `practice run 2/3: score …`, `practice finished: scores per run 65.0, 70.2, …`, `practice stopped`.
+- **End / stop:** after the last run the World stays on screen, paused, at the operator's speed. `control reset` or any new `run_scenario` stops a running practice.
+- `/debug/task` is removed.
+- Observation from that test, for you: in morning-orders the agent tied greedy (65.0). With 4 orders arriving at once, 8 tool calls per trigger is tight if it spends them on `find_sku`; `summary()` already lists every slot with SKU and qty.
