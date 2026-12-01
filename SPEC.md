@@ -195,7 +195,7 @@ The browser's Web Speech API (`SpeechRecognition` / `webkitSpeechRecognition`, w
 
 ## 11. Python interfaces between the two roles
 
-The team has two roles with separate files (see README). These signatures are how their code meets. Phase 0 creates them as **stubs** (correct signatures, `raise NotImplementedError` or trivial bodies), so both roles can build against them from minute one.
+The team has two roles with separate files (see CLAUDE.md). These signatures are how their code meets. Phase 0 creates them as **stubs** (correct signatures, `raise NotImplementedError` or trivial bodies), so both roles can build against them from minute one.
 
 **Owned by World** (`server/sim.py`):
 

@@ -113,7 +113,7 @@ export function setMetrics(metrics) {
 // same scenario. Numbers are shown exactly as the server sent them.
 // Results, practice scores and the playbook are kept in localStorage so a page reload doesn't lose them;
 // every saved value keeps the time of its run, and the cards say when it was recorded.
-const STORE_KEY = "twinfloor.demo.v1";
+const STORE_KEY = "twinfloor.results.v1";
 const store = { results: {}, lastResult: null, practice: null };   // results: scenario id -> {agent, greedy}
 const results = store.results;
 const COLS = [["agent", "With AI (Claude)"], ["greedy", "Without AI (greedy)"]];
@@ -123,7 +123,7 @@ function save() {
   try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch { /* private mode: keep going */ }
 }
 
-// Merge saved data (localStorage or the optional local seed file); the newer run of each kind wins.
+// Merge saved data from localStorage; the newer run of each kind wins.
 function merge(saved) {
   if (!saved || typeof saved !== "object") return;
   for (const [id, pair] of Object.entries(saved.results || {})) {
@@ -138,10 +138,6 @@ function merge(saved) {
 
 export async function restore() {
   try { merge(JSON.parse(localStorage.getItem(STORE_KEY) || "null")); } catch { /* ignore broken data */ }
-  try {                                     // optional, untracked: real practice runs recorded on this laptop.
-    const r = await fetch("demo-seed.local.json", { cache: "no-store" });
-    if (r.ok) merge({ practice: (await r.json()).practice });   // practice only: never refills the comparison
-  } catch { /* no seed file */ }
   save();
   if (store.lastResult && results[store.lastResult]) renderResult(store.lastResult);
   if (store.practice) renderPractice();
@@ -155,26 +151,6 @@ export function showResult(msg) {
   save();
   renderResult(id);
   if (store.practice?.scenario === id) renderPractice();    // the greedy line in the chart may have changed
-}
-
-// "Clear comparison": empties the results card (both columns, every scenario) and its saved copy.
-// The practice chart and playbook stay.
-export function clearResults() {
-  for (const id of Object.keys(results)) delete results[id];
-  store.lastResult = null;
-  save();
-  $("result").hidden = true;
-  $("result").innerHTML = "";
-  if (store.practice) renderPractice();     // redraw without the greedy line
-}
-
-// Show the comparison for one scenario (used by the demo strip). Returns false if nothing is saved for it.
-export function showResultFor(id) {
-  if (!results[id]) return false;
-  store.lastResult = id;
-  save();
-  renderResult(id);
-  return true;
 }
 
 function renderResult(id) {

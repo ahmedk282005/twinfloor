@@ -29,7 +29,7 @@ Read `SPEC.md`: it's the contract for formats, rules, tools and messages.
 ```
 twinfloor/
   CLAUDE.md  SPEC.md  README.md  PROMPTS.md
-  requirements.txt
+  requirements.txt  .env.example
   .env                  # ANTHROPIC_API_KEY=..., AGENT_MODEL=...   (never commit)
   server/
     main.py             # FastAPI app: serves web/, WebSocket /ws, runs the sim loop

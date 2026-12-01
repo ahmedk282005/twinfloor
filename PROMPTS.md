@@ -1,6 +1,8 @@
 # Prompts for Claude Code (Fable 5.2)
 
-Two roles work in parallel, each in their own Claude Code session in the same repo (see README → Team split):
+> **Historical record:** these are the prompts prepared for and used on the build day (30 November 2026). Some steps describe features that were later removed again, such as the stage-demo buttons.
+
+Two roles work in parallel, each in their own Claude Code session in the same repo (see CLAUDE.md → Team: two roles, separate files):
 
 - **World** (partner): simulator, server loop, scenarios, practice runner
 - **Face & Brain** (Ahmed): 3D view and panels, the Claude agent, the playbook update, the pitch

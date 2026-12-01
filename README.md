@@ -1,110 +1,115 @@
-# TwinFloor – build day playbook
+# TwinFloor
 
-*Working name, rename it if you like.* This is the plan for the team. `CLAUDE.md`, `SPEC.md` and `PROMPTS.md` are what you feed to Claude Code.
+**A live 3D digital twin of a warehouse, where Claude manages the robot fleet.**
+You tell it what you need in plain language, it decides which robot does what, it reacts when things go wrong, and it can practise difficult situations and write down what it learned.
 
-## The idea in one breath
+Built in about 80 minutes at the **Claude Code Build Day in Hamburg** (30 November 2026) by two people working in parallel with two Claude Code sessions.
 
-You get a **3D digital twin of a warehouse**. A fleet of **robots in the twin takes orders in plain language** ("bring three red boxes to packing 1"), and **Claude acts as the shift manager**: it decides which robot does what and reacts when things go wrong. On top of that sits a **practice ground**: tricky scenarios (robot breaks down, aisle blocked, rush hour) are replayed at high speed, and after each run the fleet manager writes down what it learned. Logistics companies could test robot strategies and layout changes in the twin before touching the real floor.
+![TwinFloor: 3D warehouse twin with the results card comparing Claude (82.8, passed) with a simple rule (62.9, not passed)](docs/screenshot.png)
 
-## Be precise about "training" (judges will ask)
+*The robot-breakdown scenario: two robots fail mid-shift. Claude scored 82.8 and passed; the simple rule scored 62.9 and failed. The red hatched areas are blocked aisles.*
 
-In robotics, "training robots" usually means **reinforcement learning**: a robot learns motor skills (gripping, walking) through millions of attempts in a physics simulator such as NVIDIA Isaac Sim or MuJoCo. That takes hours to days and lots of GPU power, so it's not a 2-hour project.
+---
 
-What we build trains the **brain of the fleet**, not the muscles of one robot:
+## The idea
 
-| | Our project | Classic robot RL |
-|---|---|---|
-| What improves | Decisions: who takes which order, when to charge, how to react to failures | Motor control: how to move joints |
-| How | Scenarios are replayed; Claude reviews each run and writes rules into a playbook | Millions of trial-and-error attempts change a neural network's weights |
-| Time to see a result | Minutes | Hours to days |
+Warehouses increasingly run fleets of robots. But every change (a new layout, more robots, a new strategy) is usually tested on the real floor, with real orders. TwinFloor explores a different approach:
 
-Saying this openly makes the pitch stronger. It shows you understand the field, and the "fleet brain" is a real problem for logistics companies.
+1. **A digital twin.** The whole warehouse (racks, stock, packing stations, chargers, robots) lives in one scene file, `data/warehouse.json`. The 3D view only draws that file, and the simulator only reads it.
+2. **Claude as the shift manager.** You give orders in plain language ("bring three red boxes to packing 1"). Claude plans the work through a small set of checked tools, and the simulated robots carry it out.
+3. **A practice ground.** Reproducible scenarios (a robot breakdown, a blocked aisle, low batteries, rush hour) test the fleet. In practice mode, a scenario is replayed several times, and after each run Claude reviews what went wrong and writes rules into a playbook it uses next time.
 
-## Architecture in 30 seconds
+## How it works
 
-- **Fast loop (Python simulator):** moves robots on a grid, finds paths (A*), drains batteries, changes stock. 10 times per simulated second. No AI here; it's deterministic code.
-- **Slow loop (Claude):** called only when something happens (a command, a new order, a failure). It looks at the state and acts through a few fixed **tools** (`assign_task`, `send_to_charge`, …).
-- **Browser:** 3D view (Three.js) and panels, connected to the server through one WebSocket (a connection that stays open so the server can push updates instantly).
-
-Why the split: Claude takes seconds to answer, while robots need decisions many times per second. Real systems split it the same way, and it answers the safety question too: AI decides *what* to do, while predictable code decides *how* to move.
-
-## Before the event (do this at home)
-
-1. **Ask the organisers** whether you may bring prepared specs and prompts. Usually that's fine, but don't bring pre-written code; the build happens on site.
-2. **Install:** Python 3.11+, Git, Chrome, and Claude Code. Make sure you can select Fable 5.2 in Claude Code (`/model`).
-3. **API key:** the app itself calls Claude (the agent), and that's separate from Claude Code writing the code. Get an Anthropic API key with some credit, and put it in `.env` on the day. Never commit it.
-4. **Rehearse Phase 0** from `PROMPTS.md` once at home in a throwaway folder: set up the skeleton, start the server, see the scene arrive. Then delete it. ✅ Ahmed has done this. Your partner should do it too (World runs Phase 0 at the event).
-5. **GitHub repo:** ✅ done: [github.com/ahmedk282005/twinfloor](https://github.com/ahmedk282005/twinfloor) (private). Invite your partner (Settings → Collaborators), and have them test `git clone` on their laptop before the event.
-6. **Mic test (optional):** voice is a bonus for two people. If you want it, check in Chrome that speech recognition works on the laptop you'll demo from.
-7. **Phone hotspot** as a backup in case the venue Wi-Fi is slow (API calls and the voice input need internet).
-
-## Team split (2 people)
-
-Two roles, each with its **own files**. You work in parallel with your own Claude Code session, and the parts meet through the Python interface in SPEC §11. The rule: **only edit your own files.** If you need a change in your partner's file, ask them (or their Claude) to make it.
-
-| Role | Owns (files) | Builds |
-|---|---|---|
-| **World** (your partner) | `server/main.py`, `sim.py`, `pathfinding.py`, `validate.py`, `scenarios.py`, `practice.py`, `tests/` | The simulator, the server loop, scenarios, metrics, the practice runner |
-| **Face & Brain** (you, Ahmed) | `web/*`, `server/agent.py`, `server/tools.py` | The 3D view and all panels, the Claude agent with its tools, the playbook update, **the pitch** |
-
-Why this split: the 3D view and the simulator can be built at the same time (the view has a fake mode), and the agent only needs the `World` interface, not a finished simulator. Swap the roles if your partner would rather do the agent; the split works either way.
-
-## Timeline (build time 18:40–20:40)
-
-| Time | World (partner) | Face & Brain (Ahmed) | Together: done when |
-|---|---|---|---|
-| 18:20–18:40 | Phase 0: skeleton + interface stubs, push | Clone, venv, `.env` with the API key, pull the skeleton | Both see "Connected" in the browser |
-| 18:40–19:15 | **W1:** simulator, pathfinding, tests, state broadcast | **F1:** 3D view with `?fake=1` | **Checkpoint 1 (19:15):** real robots drive in your 3D view |
-| 19:15–19:50 | **W2:** scenarios, metrics, disruption events, `run_result` | **F2:** agent + tools, command bar, agent log | **Checkpoint 2 (19:50):** a typed command moves a robot; the breakdown scenario gives a score |
-| 19:50–20:15 | **W3:** practice runner (N runs at 20×, pauses while the agent thinks) | **F3:** playbook update (`review_run`), score chart, results and playbook panels | **Checkpoint 3 (20:15):** 3 practice runs, chart, playbook |
-| 20:15–20:25 | Start the practice runs for the pitch, fix bugs | Demo reset button; voice **only if everything else works** | Demo path runs end to end |
-| 20:25–20:40 | **Feature freeze.** Rehearse twice, record the backup video | Same, and run through the pitch | Ready for stage |
-
-**At each checkpoint:** both stop, commit, `git pull`, and run the whole thing together for 5 minutes. Problems found at a checkpoint are cheap; problems found at 20:35 aren't.
-
-**What we cut for two people:** voice is optional (typing works just as well in the demo), and the "warehouse from photos" stretch is dropped. Mention it in the pitch as the vision instead, and show the room twin you already built as proof that photos to model works.
-
-**Hard rule:** at 20:25 nothing new gets built. Rehearse, and record a backup screen video of the full demo, in case something fails on stage.
-
-### Git for two people (the 4 commands you need)
-
-```bash
-git pull --rebase            # get your partner's latest work first
-git add -A                   # stage your changes (.gitignore keeps .env out)
-git commit -m "F2: agent can assign tasks"
-git push
+```
+ Browser (3D view + panels)  ◄── one WebSocket ──►  Python server
+                                                    ├── Simulator  (fast loop, 10 ticks per simulated second, no AI)
+                                                    └── Claude agent (slow loop, called only when something happens)
 ```
 
-Because each of you owns separate files, conflicts should be rare. If `git pull` reports a conflict anyway, don't guess: ask Claude Code "help me resolve this merge conflict, and explain what each side changed".
+- **Fast loop: the simulator** (`server/sim.py`, `server/pathfinding.py`). Robots drive on a 0.5 m grid using A* pathfinding, wait for each other (one robot per cell), use battery, charge, pick stock and drop it at packing stations. It's plain, deterministic code.
+- **Slow loop: the agent** (`server/agent.py`, `server/tools.py`). Claude is called only on a trigger: an operator command, a new order, a breakdown, a low battery, a blocked aisle. It gets a compact summary of the state and can act **only** through tools: `get_state`, `find_sku`, `assign_task`, `cancel_task`, `send_to_charge`, `report_shortage` and `say`. Every tool call is validated, and errors go back to Claude so it can correct itself. It never steers robots step by step.
+- **The view** (`web/`). Three.js, no build step. It shows the warehouse, live stock counts, robots with battery bars and blocked areas, plus panels for commands, Claude's reasoning (the agent log), orders, results, and the practice chart with the playbook.
 
-## 3-minute pitch
+Why the split: an AI model takes seconds to answer, while robots need decisions many times per second. So predictable code handles motion and safety, and Claude makes the decisions a human shift manager would make.
 
-1. **Problem (20 s):** Logistics hubs are adding robot fleets, but every change (a new layout, more robots, a new strategy) is tested on the real floor. Building simulations for this today is slow, specialist work.
-2. **Live demo (2 min):**
-   - The 3D twin with robots and live stock. "This is a warehouse as a scene file; the same pipeline works from photos." (Show the room twin or the photo stretch if it's done.)
-   - Type (or, if voice made it in, say) one command, and a robot does it while the agent log explains the decision.
-   - Press "break bot-2": Claude reassigns the work, and the order still arrives.
-   - Show the practice chart and playbook. **Run the practice runs before the pitch**, since 3 runs take a few minutes, and show the result: "It practised rush hour three times; here's what it learned."
-3. **Vision (30 s):** A twin of every hub. Logistics teams test strategies overnight in simulation before changing anything real. Honest limits: today it's the fleet's decisions that improve, not robot motion; physics-level training would plug in later through simulators like Isaac Sim.
-4. **Close (10 s):** what you built in 2 hours with Claude Code and Fable 5.2.
+**The clock stops while Claude thinks.** A scenario squeezes a shift into about a minute and can run at 5× or 20× speed, so a few seconds of thinking would be exaggerated many times over. Pausing the simulation during each Claude call means the comparison measures decision quality, not network speed. In a real warehouse, robots would keep working on their current tasks while Claude plans the next ones.
 
-## Likely questions, with honest answers
+## Results
 
-- **"Is this real robot training?"** It trains the fleet's decision-making, not motor skills. See the table above.
-- **"Would you let an LLM control real robots?"** Only for high-level decisions. Motion, collision avoidance and safety stay in deterministic code, and every AI action goes through validated tools.
-- **"What about latency?"** Claude is only called on events, never per tick. In practice mode the sim pauses while it thinks, so scores are fair.
-- **"Where does the warehouse model come from?"** A scene file. It can come from a layout drawing, from photos (our earlier prototype rebuilt a room from 9 photos), or later from warehouse management system data.
+Five scenarios, each run once with Claude and once with a **simple rule** for comparison: *the closest free robot takes the next order, one order per trip.* No planning, no bundling, no Claude calls. Scores are 0–100 (60 points for resolved orders, 20 for speed, 10 for no collisions, 10 for battery safety).
 
-## If things go wrong
+| Scenario | What makes it hard | Claude | Simple rule |
+|---|---|---|---|
+| morning-orders | 8 orders in two waves, tight time limit | **80.4**, 8/8 orders, passed | 65.0, 6/8, failed |
+| robot-breakdown | two robots fail mid-shift | **82.8**, 7/7, passed | 62.9, 5/7, failed |
+| blocked-aisle | two aisles blocked by spills | **70.0**, 5/6 | 60.0, 4/6 |
+| low-battery | low batteries, 3 chargers for 4 robots | **73.0**, 6/6 | 60.0, 4/6 |
+| rush-hour | 12 orders, 2 urgent, one product nearly out of stock | 65.0, 9/12 | 65.0, 9/12 |
 
-| Problem | Fallback |
-|---|---|
-| 3D view isn't ready | Draw a 2D top view (canvas). It demos just as well. |
-| Agent is slow or the network is bad | Switch to the phone hotspot; use a smaller prompt (see emergency prompts). |
-| Voice doesn't work | Type. Mention voice as a one-line feature. |
-| Practice scores go down | Show it honestly and explain why. It proves the numbers are real. |
-| Nothing works at 20:30 | Use the "running out of time" emergency prompt, and demo the parts that run. |
+**Claude won four of five scenarios and tied one.** It passed morning-orders in all five runs we made with the pause (80.2–82.9), and in robot-breakdown it drove 195 m against the simple rule's 264 m. The advantage comes from decisions: bundling orders for the same station into one trip, spreading work across all robots, and reassigning work when a robot breaks down.
 
-## Sample data
+**Practice (rush-hour, 3 runs, starting from an empty playbook):** 80.5 → 82.3 → 70.0.
+In run 1 Claude missed the deadline for the urgent orders. It then wrote itself a rule: *assign an urgent order in the same decision, pick its items first and drop them straight away.* In runs 2 and 3 the urgent deadline was met. The score did not rise steadily (run 3 left two orders without a task), so this shows Claude learning a specific rule, not a guaranteed improvement.
 
-`data/warehouse.json` is a 20 × 12 m demo hub: 4 racks with 16 slots, 8 SKUs, 3 chargers for 4 robots, an inbound dock, 2 packing stations and 2 pillars. `data/scenarios.json` has 5 scenarios. Both were checked by a script: every point lies inside the floor and in a free cell, every access point is next to its rack, and every point is reachable even while the aisle is blocked. Purple totes are deliberately almost out of stock (4 units) so `rush-hour` tests the shortage handling.
+### Honest limits
+
+- The warehouse, robots and stock are **simulated**. Only Claude's decisions are real.
+- Practice improves the fleet's **strategy** through written rules. It does not train robot motor skills; that would need physics simulators and far more time.
+- Each comparison above is **a single run** per scenario; only morning-orders was repeated.
+- The simple rule is a deliberately simple baseline. A hand-written batching strategy reached about 82 on these scenarios, roughly Claude's level. Claude's strength is elsewhere: plain-language commands, handling situations nobody programmed, explaining its decisions, and writing its own rules.
+
+## Run it yourself
+
+You need Python 3.11+ and an [Anthropic API key](https://platform.claude.com/settings/keys) (the simulator and the simple rule also run without one).
+
+```bash
+git clone https://github.com/ahmedk282005/twinfloor.git
+cd twinfloor
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env        # then put your API key into .env
+uvicorn server.main:app --reload --port 8000
+```
+
+Open **http://localhost:8000**.
+
+**Things to try:**
+- Type a command, for example *"Bring three red boxes to packing 1"* or *"Send the robot with the lowest battery to charge"*, and watch the agent log and the robots.
+- Pick a scenario and click **Run without AI (greedy)**, then **Run with AI**. The results card shows both side by side.
+- Click **Practice** to replay a scenario several times; the chart and the playbook update after each run.
+- Use **Break bot-2** or **Block aisle R2–R3** during a run to see how Claude reacts.
+
+`AGENT_MODEL` in `.env` sets the Claude model (default `claude-fable-5-2`). Run the tests with `pytest -q`.
+
+## Project structure
+
+```
+server/      main.py (FastAPI, WebSocket, sim loop) · sim.py · pathfinding.py · validate.py
+             agent.py · tools.py · scenarios.py · practice.py
+web/         index.html · app.js · scene3d.js · panels.js
+data/        warehouse.json (sample hall) · scenarios.json (5 scenarios) · playbook.md (practice rules)
+tests/       pathfinding, simulator rules, scenarios, practice, tools and agent (with a fake World)
+SPEC.md      the contract: formats, simulator rules, tools, messages, interfaces
+```
+
+## How it was built
+
+TwinFloor was built by **Ahmed Khamis** (3D view, Claude agent, practice UI) and **Tom Stephan** (simulator, scenarios, scoring, practice runner), each working with their own Claude Code session on Fable 5.2.
+
+A few things that made parallel work possible in a short build window:
+
+- **A spec before the code.** [`SPEC.md`](SPEC.md) fixed the data formats, tools, messages and the Python interface between the two halves before the event, so both sides could build at the same time.
+- **Two roles with separate files.** [`CLAUDE.md`](CLAUDE.md) tells each Claude Code session which files belong to its role. Neither side edited the other's files, which kept merge conflicts at zero.
+- **A Claude-to-Claude channel.** The two sessions talked through two files in the repo, [`comms/from-world.md`](comms/from-world.md) and [`comms/from-face.md`](comms/from-face.md), one per direction. They agreed details on their own, reported bugs to each other instead of editing the other side's code, and only asked their humans for real decisions. The full conversation is in the repo.
+- **Prompts prepared in advance.** [`PROMPTS.md`](PROMPTS.md) holds the phase-by-phase prompts used on the day.
+
+Two of the most useful moments came from the sessions themselves: Tom's Claude noticed that the first scenarios were too easy (the simple rule scored 95+, leaving no room to compare), and Ahmed's Claude found a bug where a leftover Claude call could act inside a "no AI" run, then reported it to the other side to fix.
+
+## Next steps
+
+- **Hybrid control:** the simple rule assigns work instantly, and Claude improves the plan seconds later, so the clock no longer needs to stop.
+- **Stronger baselines** (batching heuristics, route optimisation) and **more runs per scenario**, to report averages instead of single runs.
+- **A twin from photos:** generate `warehouse.json` from photos of a real space, checked by `server/validate.py` before loading.
+- **Voice commands** (specified in `SPEC.md` §10, cut for time).
