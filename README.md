@@ -1,7 +1,7 @@
 # TwinFloor
 
 **A live 3D digital twin of a warehouse, where Claude manages the robot fleet.**
-You tell it what you need in plain language, it decides which robot does what, it reacts when things go wrong, and it can practise difficult situations and write down what it learned.
+You tell it what you need in plain language, it decides which robot does what, it reacts when things go wrong, and it can practice difficult situations and write down what it learned.
 
 Built in about 80 minutes at the **Claude Code Build Day in Hamburg** (30 November 2026) by two people working in parallel with two Claude Code sessions.
 
