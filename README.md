@@ -113,3 +113,7 @@ Two of the most useful moments came from the sessions themselves: Tom's Claude n
 - **Stronger baselines** (batching heuristics, route optimisation) and **more runs per scenario**, to report averages instead of single runs.
 - **A twin from photos:** generate `warehouse.json` from photos of a real space, checked by `server/validate.py` before loading.
 - **Voice commands** (specified in `SPEC.md` §10, cut for time).
+
+## License
+
+MIT, see [LICENSE](LICENSE). © 2026 Ahmed Khamis and Tom Stephan.
